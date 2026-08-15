@@ -1,8 +1,12 @@
 # Package catalog
 
-Everything `python scripts/build_channel.py` writes into `./channel`. This POC is a *teaching*
-channel: every package exists to demonstrate one specific point about treating a model as a conda
-dependency, so each table carries a **Demonstrates** column naming that point.
+The supported package path is the four-recipe slice described in
+[package-authoring.md](package-authoring.md): runtime, plugin, llama.cpp engine, and Qwen 0.5B Q4
+pointer. Those are the only artifacts used by package tests and future releases.
+
+The larger catalog below records the original teaching channel built by `scripts/build_channel.py`.
+It remains useful research material, but those hand-assembled artifacts are not a supported packaging
+or release path. Each table carries a **Demonstrates** column naming the idea that package explored.
 
 The packages fall into four layers:
 
@@ -41,7 +45,7 @@ floor (blank = fits anywhere).
 
 | Package | Family | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|
-| `qwen2.5-0.5b-gguf` | Qwen | — | all | The tiny, instant, runs-everywhere default (quant axis: q4_k_m / q8_0). |
+| `qwen2.5-0.5b-gguf` | Qwen | — | all | The canonical thin-pointer slice packages Q4_K_M. Q8_0 remains a legacy teaching variant. |
 | `gemma-2-2b-gguf` | Google | 4 GB | all | A second vendor, runnable. |
 | `phi-3.5-mini-gguf` | Microsoft | 4 GB | all | A third vendor, runnable. |
 | `mistral-7b-gguf` | Mistral | 8 GB | all | A fourth vendor. |

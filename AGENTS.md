@@ -11,11 +11,11 @@ When adding a dependency, it must come from **one of two places** — nothing el
    `mlx-lm`, `vllm`, `whisper.cpp`, `python`) must be available on `defaults`/`pkgs/main`. Do
    **not** reach for `conda-forge` or any other third-party channel to satisfy a dependency.
 
-2. **Our custom channel**, hand-assembled by `scripts/build_channel.py` into `./channel/`.
+2. **Our custom channel**, built from the checked-in recipes under `recipes/` into `./channel/`.
    Anything we author ourselves — engine packages, model packages, consumer apps, the runtime,
    the plugin — lives here. If a package isn't on `defaults`/`pkgs/main` and we still want it,
-   the answer is to **add it to `build_channel.py`** so it's built into our channel, not to
-   pull it from another channel.
+   the answer is to **add a checked-in recipe** so it is built into our channel, not to pull it
+   from another channel.
 
 **Why:** the demo installs from `defaults` (see `docs/why.md`, `spec/07_build_notes.md`), and
 the thesis depends on the real runtimes being resolved from the main channel in the same solve
@@ -29,7 +29,7 @@ conda search -c defaults --override-channels <pkg> --platform <subdir>
 ```
 
 If it's on `pkgs/main` for the subdirs we target — use it directly. If it's **not**, either
-find a `pkgs/main` alternative or package it into our channel via `build_channel.py`. Do not
+find a `pkgs/main` alternative or package it into our channel through `recipes/`. Do not
 silently add a `-c conda-forge` edge.
 
 **Cross-platform check:** searching from this osx-arm64 host gives false negatives for

@@ -20,15 +20,15 @@ the heavy bits — `llama.cpp`, `faiss-cpu`, `onnxruntime`, `vllm`, `pypdf` — 
 ## Engines
 
 An engine ships no code of its own — it `depends` on the real runtime (from `pkgs/main`) plus
-`conda-model-runtime`. The solver picks the engine that can actually load a model's format, on
-hardware that can run it.
+`conda-model-runtime`. Each model declares its engine explicitly. The solver validates that choice
+and may select only a platform or accelerator build within the declared engine.
 
 | Package | Format → runtime | Hardware gate | Platforms | Demonstrates |
 |---|---|---|---|---|
 | `llamacpp-engine` | GGUF → `llama.cpp` | none (CPU/Metal/CUDA) | all | The baseline: one engine, every OS, no gate. |
 | `onnx-engine` | ONNX → `onnxruntime` | `__cuda` picks cuda vs cpu build | all | A hardware *axis* on the engine — capable boxes auto-select the accelerated build. |
 | `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon. |
-| `vllm-engine` | safetensors/GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64` (CUDA) | GPU-only refusal at solve time; real vLLM on an NVIDIA host. |
+| `vllm-engine` | safetensors/GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64` (CUDA) | GPU-only refusal before installation. Real vLLM runs on an NVIDIA host. |
 | `whispercpp-engine` | ggml → `whisper.cpp` | none | all except `win-64` | Same honest gate as MLX — no upstream Windows build. |
 
 ## Models

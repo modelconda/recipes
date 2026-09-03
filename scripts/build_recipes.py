@@ -3,26 +3,39 @@
 
 from __future__ import annotations
 
+import argparse
 import shutil
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULTS = "https://repo.anaconda.com/pkgs/main"
-RECIPES = (
+BASE_RECIPES = (
     "conda-model-runtime",
     "conda-model-plugin",
     "llamacpp-engine",
     "qwen2.5-0.5b-gguf",
     "doc-summarizer",
 )
+MODEL_WEIGHTS_RECIPE = "qwen2.5-0.5b-gguf-weights"
 
 
 def _run(command: list[str]) -> None:
     subprocess.run(command, cwd=ROOT, check=True)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--include-model-weights",
+        action="store_true",
+        help="build the optional package-owned Qwen GGUF",
+    )
+    args = parser.parse_args(argv)
+    recipes = list(BASE_RECIPES)
+    if args.include_model_weights:
+        recipes.insert(recipes.index("doc-summarizer"), MODEL_WEIGHTS_RECIPE)
+
     output = ROOT / "channel"
     if output.exists():
         shutil.rmtree(output)
@@ -32,9 +45,9 @@ def main() -> int:
     if not conda:
         raise RuntimeError("conda is required to build recipes")
 
-    for name in RECIPES:
+    for index, name in enumerate(recipes):
         channels = ["-c", DEFAULTS]
-        if name != RECIPES[0]:
+        if index:
             channels = ["-c", output.as_uri(), *channels]
         _run(
             [

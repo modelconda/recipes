@@ -1,8 +1,11 @@
 # Package catalog
 
 The supported package set is described in [package-authoring.md](package-authoring.md): runtime,
-plugin, llama.cpp engine, Qwen 0.5B Q4 pointer, and `doc-summarizer`. Those are the only artifacts
-used by package tests and future releases.
+plugin, llama.cpp engine, Qwen 0.5B Q4 pointer, and `doc-summarizer`. Those remain the default
+artifacts for package tests and future releases.
+
+The optional `qwen2.5-0.5b-gguf-weights` recipe packages the canonical GGUF only for the fully
+offline standalone POC. Normal channel builds and the catalog below remain pointer-based.
 
 The larger catalog below records the original teaching channel built by `scripts/build_channel.py`.
 It remains useful research material, but those hand-assembled artifacts are not a supported packaging
@@ -15,8 +18,9 @@ The packages fall into four layers:
 - [**Consumer apps**](#consumer-apps) — tools that ship a model in their own dependency graph.
 - [**Infrastructure**](#infrastructure) — the fetch mechanism and the optional plugin.
 
-Nothing here bundles weights or vendored binaries. A model package is a few hundred bytes of JSON;
-the heavy bits — `llama.cpp`, `faiss-cpu`, `onnxruntime`, `vllm`, `pypdf` — are ordinary
+Normal model packages do not bundle weights or vendored binaries. A model package is a small JSON
+pointer. The optional offline POC weights package is the one explicit exception. Other large
+components such as `llama.cpp`, `faiss-cpu`, `onnxruntime`, `vllm`, and `pypdf` remain ordinary
 `depends` edges resolved from `pkgs/main` at install time (see [AGENTS.md](../AGENTS.md)).
 
 ---

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -19,7 +20,12 @@ def _run(command: list[str], env: dict[str, str] | None = None) -> None:
     subprocess.run(command, cwd=ROOT, check=True, env=env)
 
 
-def _in_prefix(conda: str, prefix: Path, *command: str) -> None:
+def _in_prefix(
+    conda: str,
+    prefix: Path,
+    *command: str,
+    env: dict[str, str] | None = None,
+) -> None:
     _run(
         [
             conda,
@@ -28,7 +34,8 @@ def _in_prefix(conda: str, prefix: Path, *command: str) -> None:
             str(prefix),
             "--no-capture-output",
             *command,
-        ]
+        ],
+        env,
     )
 
 
@@ -50,6 +57,11 @@ def main(argv: list[str] | None = None) -> int:
         default="3.13",
         help="Python version for the clean test environment (default: 3.13)",
     )
+    parser.add_argument(
+        "--include-model-weights",
+        action="store_true",
+        help="install and test the optional package-owned Qwen GGUF",
+    )
     args = parser.parse_args(argv)
     channel = args.channel.resolve()
     conda = shutil.which("conda")
@@ -60,6 +72,10 @@ def main(argv: list[str] | None = None) -> int:
         prefix = Path(temporary) / "env"
         env = os.environ.copy()
         env["CONDA_MODEL_NO_PREFETCH"] = "1"
+        env["CONDA_MODEL_CACHE"] = str(Path(temporary) / "model-cache")
+        packages = ["conda-model-plugin", "doc-summarizer"]
+        if args.include_model_weights:
+            packages.append("qwen2.5-0.5b-gguf-weights")
         _run(
             [
                 conda,
@@ -73,13 +89,12 @@ def main(argv: list[str] | None = None) -> int:
                 "-c",
                 DEFAULTS,
                 f"python={args.python}",
-                "conda-model-plugin",
-                "doc-summarizer",
+                *packages,
             ],
             env,
         )
 
-        records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-gguf-*.json"))
+        records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-gguf-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
         assert record["build_number"] == 3
@@ -127,6 +142,63 @@ assert pointer["files"][0]["source_sha256"] == "74a4da8c9fdbcd15bd1f6d01d621410d
 assert pointer["files"][0]["size_bytes"] == 491400032
 """
         _python_in_prefix(prefix, "-c", validation, str(pointer))
+
+        model = pointer.parent / "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+        if args.include_model_weights:
+            weight_records = list(
+                (prefix / "conda-meta").glob("qwen2.5-0.5b-gguf-weights-*.json")
+            )
+            assert len(weight_records) == 1, weight_records
+            weight_record = json.loads(weight_records[0].read_text(encoding="utf-8"))
+            relative_model = model.relative_to(prefix).as_posix()
+            assert relative_model in {
+                path.replace("\\", "/") for path in weight_record["files"]
+            }
+            assert model.stat().st_size == 491400032
+            digest = hashlib.sha256()
+            with model.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(block)
+            assert (
+                digest.hexdigest()
+                == "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+            )
+
+            original_pointer = pointer.read_bytes()
+            offline_pointer = json.loads(original_pointer)
+            offline_pointer["files"][0]["source_url"] = (
+                "https://127.0.0.1:9/unreachable"
+            )
+            pointer.write_text(
+                json.dumps(offline_pointer, indent=2) + "\n", encoding="utf-8"
+            )
+            try:
+                _in_prefix(
+                    conda,
+                    prefix,
+                    "conda-model",
+                    "fetch",
+                    "qwen2.5-0.5b",
+                    env=env,
+                )
+            finally:
+                pointer.write_bytes(original_pointer)
+
+            _python_in_prefix(
+                prefix,
+                "-m",
+                "conda",
+                "remove",
+                "--prefix",
+                str(prefix),
+                "--yes",
+                "qwen2.5-0.5b-gguf-weights",
+            )
+            assert not model.exists()
+            assert pointer.is_file()
+        else:
+            assert not model.exists()
+
         _in_prefix(conda, prefix, "conda-model", "--help")
         _in_prefix(conda, prefix, "doc-summarizer", "--help")
         _python_in_prefix(prefix, "-m", "conda", "model", "--help")

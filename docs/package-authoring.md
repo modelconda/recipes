@@ -36,9 +36,48 @@ validates the installed pointer, confirms the model package contains no GGUF, fi
 llama.cpp executable, checks the `doc-summarizer` command, and removes the model again.
 
 The end-to-end workflow builds these same recipes on native `linux-64`, `linux-aarch64`, `osx-arm64`,
-and `win-64` runners. It installs the recipe-built plugin and model, fetches and verifies the pinned
-Qwen weight, and runs inference through `conda model run`. This is a local-artifact proof. Publishing
-and installing a canary from a remote channel remain separate release gates.
+and `win-64` runners. It installs the recipe-built plugin and application, fetches and verifies the
+pinned Qwen weight, and runs inference through both `conda model run` and `doc-summarizer`. This is a
+local-artifact proof. Publishing and installing a canary from a remote channel remain separate
+release gates.
+
+## Building the standalone application
+
+`standalone/doc-summarizer/pixi.toml` defines the `osx-arm64` source environment for the embedded
+application. It pins Python 3.13 and the canonical `doc-summarizer` package. The application package
+then resolves the model pointer, llama.cpp engine contract, real llama.cpp package, and shared
+runtime from the repository-owned channel and `defaults`.
+
+`.github/workflows/standalone.yml` builds the artifact with the conda-ship GitHub Action pinned to
+the full 0.9.0 release commit. The action downloads the matching builder and runtime template,
+verifies their GitHub attestations and release checksums, runs the dry-run preflight, builds the
+embedded executable, and exposes the full output directory for artifact upload. The job wraps that
+directory in a tar archive so GitHub artifact downloads preserve the executable bit.
+
+After stopping the temporary channel server, the job verifies the generated checksums and strict
+validation of conda-ship's ad hoc macOS code signature before exercising the executable from a clean
+managed prefix. Developer ID signing and notarization remain release work.
+
+The repository-owned packages are not published yet. The workflow therefore builds `./channel`,
+serves it over loopback, and creates `standalone/doc-summarizer/pixi.lock` immediately before calling
+the action. This is a POC exception to conda-ship's normal committed-lock workflow. A direct local
+channel produces filesystem package paths that conda-ship 0.9.0 cannot embed. Once these authored
+packages have stable URLs in the repository-owned channel, replace the loopback URL, commit the
+source lock, and remove its generation step.
+
+The clean test prefix proves that the uploaded executable contains every conda package archive in
+its source environment. The existing end-to-end workflow installs `doc-summarizer`, downloads the
+GGUF, and runs both `conda model` and the application on four native platforms.
+
+For a local cold and warm standalone check, download the workflow artifact and pass its executable
+to `scripts/test_standalone.py --with-model`. The test verifies the GGUF digest, changes the installed
+pointer to an unreachable HTTPS URL, and runs the application again. A successful second run proves
+that the verified model file is reused.
+
+The executable is one distribution file, not one installed file. Its first run creates the managed
+prefix named `conda-model-doc-summarizer` in the platform user-data directory. The thin model package
+still downloads its GGUF on first inference. Deleting only the executable leaves that prefix and its
+model data in place.
 
 Use the channel with stock conda or Pixi alongside `defaults`:
 

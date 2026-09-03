@@ -66,4 +66,9 @@ jobs:
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
           environments: package
-      - run: pixi run --locked --environment package test-channel
+      - name: Build channel
+        run: pixi run --locked --environment package build-channel
+      - name: Test on Python 3.10
+        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10
+      - name: Test on Python 3.14
+        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14

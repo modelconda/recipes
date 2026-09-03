@@ -45,6 +45,11 @@ def main(argv: list[str] | None = None) -> int:
         default=ROOT / "channel",
         help="recipe-built local channel (default: ./channel)",
     )
+    parser.add_argument(
+        "--python",
+        default="3.13",
+        help="Python version for the clean test environment (default: 3.13)",
+    )
     args = parser.parse_args(argv)
     channel = args.channel.resolve()
     conda = shutil.which("conda")
@@ -67,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
                 channel.as_uri(),
                 "-c",
                 DEFAULTS,
-                "python=3.13",
+                f"python={args.python}",
                 "conda-model-plugin",
                 "qwen2.5-0.5b-gguf",
             ],

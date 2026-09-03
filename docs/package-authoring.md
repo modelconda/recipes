@@ -37,7 +37,7 @@ pixi run --locked --environment package test-offline-channel
 
 These commands write only to the ignored `./channel` directory and temporary conda environments. The
 build script runs conda-build in dependency order and indexes the local channel after each recipe.
-The test script installs the resulting archives into a clean prefix, checks both command surfaces,
+The test script installs the resulting archives into a clean prefix, checks `cm` and `conda model`,
 validates the installed pointer, confirms the model package contains no GGUF, finds the packaged
 llama.cpp executable, checks the `doc-summarizer` command, and removes the model again.
 

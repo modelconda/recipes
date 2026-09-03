@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
                 DEFAULTS,
                 f"python={args.python}",
                 "conda-model-plugin",
-                "qwen2.5-0.5b-gguf",
+                "doc-summarizer",
             ],
             env,
         )
@@ -93,6 +93,16 @@ def main(argv: list[str] | None = None) -> int:
             else "bin/.qwen2.5-0.5b-gguf-pre-unlink.sh"
         )
         assert expected_hook in files
+
+        app_records = list((prefix / "conda-meta").glob("doc-summarizer-*.json"))
+        assert len(app_records) == 1, app_records
+        app_record = json.loads(app_records[0].read_text(encoding="utf-8"))
+        assert app_record["version"] == "2.1.0"
+        assert app_record["build_number"] == 1
+        assert any(
+            dependency.startswith("qwen2.5-0.5b-gguf ")
+            for dependency in app_record["depends"]
+        )
 
         for package, minimum in (
             ("conda-model-runtime", 1),
@@ -118,6 +128,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
 """
         _python_in_prefix(prefix, "-c", validation, str(pointer))
         _in_prefix(conda, prefix, "conda-model", "--help")
+        _in_prefix(conda, prefix, "doc-summarizer", "--help")
         _python_in_prefix(prefix, "-m", "conda", "model", "--help")
         _python_in_prefix(
             prefix,

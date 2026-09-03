@@ -1,15 +1,17 @@
 # Package authoring
 
-The supported local channel is built from four checked-in recipes under `recipes/`:
+The supported local channel is built from five checked-in recipes under `recipes/`:
 
 1. `conda-model-runtime`
 2. `conda-model-plugin`
 3. `llamacpp-engine`
 4. `qwen2.5-0.5b-gguf`
+5. `doc-summarizer`
 
 The runtime and plugin are `noarch: python` packages. The engine is a metadata-only
 `noarch: generic` package that depends on the real `llama.cpp` package from `defaults`. The model is
-a thin package with one pointer and no weight files.
+a thin package with one pointer and no weight files. The application is a `noarch: python` package
+that depends on the model and calls the existing runtime command code.
 
 The canonical artifacts use build numbers and build strings above the legacy hand-built packages.
 Their dependency floors keep a new plugin, engine, or model from retaining an old runtime beneath it.
@@ -31,7 +33,7 @@ Both commands write only to the ignored `./channel` directory and temporary cond
 build script runs conda-build in dependency order and indexes the local channel after each recipe.
 The test script installs the resulting archives into a clean prefix, checks both command surfaces,
 validates the installed pointer, confirms the model package contains no GGUF, finds the packaged
-llama.cpp executable, and removes the model again.
+llama.cpp executable, checks the `doc-summarizer` command, and removes the model again.
 
 The end-to-end workflow builds these same recipes on native `linux-64`, `linux-aarch64`, `osx-arm64`,
 and `win-64` runners. It installs the recipe-built plugin and model, fetches and verifies the pinned

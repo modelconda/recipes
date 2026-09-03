@@ -3,7 +3,7 @@
 # This workflow is the heavier integration proof of the flow the README documents end to end:
 #
 #   set up conda + base env -> build the canonical recipe channel -> install the plugin into base ->
-#   create a working env -> install a model -> `conda model run <model> "prompt"` -> assert output
+#   create a working env -> install an application and its model -> run both commands -> assert output
 #
 # That path is where the cross-platform risk actually lives: the plugin's `conda model` subcommand
 # loading via its dist-info `[conda]` entry point, the STOCK solver pulling `llamacpp-engine` + the
@@ -107,14 +107,13 @@ jobs:
           # `conda model --help` exiting 0 proves the entry point loaded the subcommand.
           conda model --help
 
-      - name: Create working env + install the model
+      - name: Create working env + install the application
         run: |
-          # One solve pulls llamacpp-engine -> real llama.cpp + conda-model-runtime. Pure metadata --
-          # NO weight download here (CONDA_MODEL_NO_PREFETCH skips the optional pre-warm; fetching is a
-          # run-path concern). Install the PACKAGE name (qwen2.5-0.5b-gguf); we RUN the model id
-          # (qwen2.5-0.5b) below.
+          # One solve pulls doc-summarizer -> qwen2.5-0.5b-gguf -> llamacpp-engine -> real llama.cpp
+          # plus conda-model-runtime. There is no weight download here because
+          # CONDA_MODEL_NO_PREFETCH skips the optional pre-warm.
           conda create -n ml -y python=3.13
-          conda install -n ml -c ./channel -c defaults --override-channels -y qwen2.5-0.5b-gguf
+          conda install -n ml -c ./channel -c defaults --override-channels -y doc-summarizer
 
       - name: Restore weight cache
         uses: actions/cache@v4
@@ -159,5 +158,18 @@ jobs:
           echo "------------------------"
           if [ -z "$out" ]; then
             echo "FAIL: conda model run produced no stdout" >&2
+            exit 1
+          fi
+
+      - name: Run the installed application and assert non-empty output
+        timeout-minutes: 10
+        run: |
+          out=$(conda run -n ml doc-summarizer \
+            "Conda installs packages together with their dependencies.")
+          echo "----- application output -----"
+          echo "$out"
+          echo "------------------------------"
+          if [ -z "$out" ]; then
+            echo "FAIL: doc-summarizer produced no stdout" >&2
             exit 1
           fi

@@ -33,6 +33,11 @@ The test script installs the resulting archives into a clean prefix, checks both
 validates the installed pointer, confirms the model package contains no GGUF, finds the packaged
 llama.cpp executable, and removes the model again.
 
+The end-to-end workflow builds these same recipes on native `linux-64`, `linux-aarch64`, `osx-arm64`,
+and `win-64` runners. It installs the recipe-built plugin and model, fetches and verifies the pinned
+Qwen weight, and runs inference through `conda model run`. This is a local-artifact proof. Publishing
+and installing a canary from a remote channel remain separate release gates.
+
 Use the channel with stock conda or Pixi alongside `defaults`:
 
 ```bash
@@ -84,6 +89,6 @@ the same dispatch works in POSIX `bin`, Windows `Library/bin`, and Windows `Scri
 ## Legacy teaching channel
 
 `scripts/build_channel.py` remains for the wider historical model and solver demos. It hand-assembles
-artifacts and is not used by package tests or releases. New supported packages belong under
-`recipes/` and must be added to `scripts/build_recipes.py`. Both builders replace the ignored
+artifacts and is not used by package tests, inference CI, or releases. New supported packages belong
+under `recipes/` and must be added to `scripts/build_recipes.py`. Both builders replace the ignored
 `./channel` directory. The legacy demo scripts detect when their larger catalog needs rebuilding.

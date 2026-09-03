@@ -2,7 +2,7 @@
 #
 # This workflow is the heavier integration proof of the flow the README documents end to end:
 #
-#   set up conda + base env -> install the plugin into base -> build the channel ->
+#   set up conda + base env -> build the canonical recipe channel -> install the plugin into base ->
 #   create a working env -> install a model -> `conda model run <model> "prompt"` -> assert output
 #
 # That path is where the cross-platform risk actually lives: the plugin's `conda model` subcommand
@@ -16,9 +16,9 @@
 #   Linux ARM    ubuntu-24.04-arm     -> linux-aarch64
 #   Windows x86  windows-latest       -> win-64
 #   macOS ARM    macos-latest         -> osx-arm64
-# Windows-ARM is DELIBERATELY absent: the channel's SUBDIRS is win-64 only and `pkgs/main` ships no
-# win-arm64 `llama.cpp`, so `conda install qwen2.5-0.5b-gguf` is structurally unsatisfiable there --
-# a genuine platform gap (same class as MLX-off-Apple-Silicon), not a CI shortcut.
+# Windows-ARM is DELIBERATELY absent: `pkgs/main` ships no win-arm64 `llama.cpp`, so `conda install
+# qwen2.5-0.5b-gguf` is structurally unsatisfiable there -- a genuine platform gap (same class as
+# MLX-off-Apple-Silicon), not a CI shortcut.
 
 name: e2e
 
@@ -92,21 +92,12 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/msys2
 
-      - name: Build the channel
+      - name: Build the canonical recipe channel
         run: |
-          # conda-index must live in the SAME interpreter that runs build_channel.py (it invokes
-          # `sys.executable -m conda_index`). No network, no conda-build -- hand-assembled tarballs
-          # + repodata. Writes ./channel/{linux-64,linux-aarch64,osx-arm64,osx-64,win-64,noarch}.
-          python -m pip install conda-index
-          python scripts/build_channel.py
-
-      - name: Guard -- llama.cpp must exist on this subdir
-        run: |
-          # The engine depends on `llama.cpp` by name and lets each host's solver pick the
-          # platform-correct build; if pkgs/main lacks it for this subdir the later solve fails
-          # cryptically. Fail HERE with a clear message instead. Always pass --platform (per
-          # AGENTS.md: an osx-arm64 host search gives false negatives for other subdirs).
-          conda search -c defaults --override-channels 'llama.cpp' --platform "${{ matrix.subdir }}"
+          # Match the locked package environment used by recipe CI. Both tools come from defaults.
+          conda install -n base --yes --override-channels -c defaults \
+            "conda-build>=26.7,<27" "conda-index>=0.12,<0.13"
+          python scripts/build_recipes.py
 
       - name: Install the plugin into base + verify discovery
         run: |
@@ -129,10 +120,10 @@ jobs:
         uses: actions/cache@v4
         with:
           # Restored right before the explicit fetch -- the one step that actually downloads weights.
-          # Content-addressed by sha256, so keying on the pins file (which carries the sha) is exact:
-          # a pin change misses + re-downloads, an unchanged pin hits and the fetch below is a no-op.
+          # Content-addressed by sha256, so keying on the canonical pointer is exact: a pin change
+          # misses + re-downloads, an unchanged pointer hits and the fetch below is a no-op.
           path: ${{ github.workspace }}/conda-model-cache
-          key: weights-qwen2.5-0.5b-${{ runner.os }}-${{ hashFiles('.weight_pins.json') }}
+          key: weights-qwen2.5-0.5b-${{ runner.os }}-${{ hashFiles('recipes/qwen2.5-0.5b-gguf/conda-model.json') }}
 
       - name: Claim the restored cache as conda-model-owned
         run: |

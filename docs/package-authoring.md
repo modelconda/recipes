@@ -13,6 +13,10 @@ The runtime and plugin are `noarch: python` packages. The engine is a metadata-o
 a thin package with one pointer and no weight files. The application is a `noarch: python` package
 that depends on the model and calls the existing runtime command code.
 
+`qwen2.5-0.5b-gguf-weights` is an optional sixth recipe for the fully offline standalone POC. It is
+not part of the normal channel build. The package owns only the pinned GGUF and depends exactly on
+the canonical pointer build.
+
 The canonical artifacts use build numbers and build strings above the legacy hand-built packages.
 Their dependency floors keep a new plugin, engine, or model from retaining an old runtime beneath it.
 These artifacts are for local integration until
@@ -27,13 +31,19 @@ the development environment.
 ```bash
 pixi run --locked --environment package build-channel
 pixi run --locked --environment package test-channel
+pixi run --locked --environment package build-offline-channel  # optional 491 MB GGUF
+pixi run --locked --environment package test-offline-channel
 ```
 
-Both commands write only to the ignored `./channel` directory and temporary conda environments. The
+These commands write only to the ignored `./channel` directory and temporary conda environments. The
 build script runs conda-build in dependency order and indexes the local channel after each recipe.
 The test script installs the resulting archives into a clean prefix, checks both command surfaces,
 validates the installed pointer, confirms the model package contains no GGUF, finds the packaged
 llama.cpp executable, checks the `doc-summarizer` command, and removes the model again.
+
+The optional build inserts the weights recipe after the pointer recipe. Its integration test proves
+that the package record owns the GGUF, verifies the declared size and digest, resolves it with an
+unreachable source URL, and removes the weight package without removing the pointer.
 
 The end-to-end workflow builds these same recipes on native `linux-64`, `linux-aarch64`, `osx-arm64`,
 and `win-64` runners. It installs the recipe-built plugin and application, fetches and verifies the
@@ -48,22 +58,24 @@ application. It pins Python 3.13 and the canonical `doc-summarizer` package. The
 then resolves the model pointer, llama.cpp engine contract, real llama.cpp package, and shared
 runtime from the repository-owned channel and `defaults`.
 
-`.github/workflows/standalone.yml` builds the artifact with the conda-ship GitHub Action pinned to
-the full 0.9.0 release commit. The action downloads the matching builder and runtime template,
-verifies their GitHub attestations and release checksums, runs the dry-run preflight, builds the
-embedded executable, and exposes the full output directory for artifact upload. The job wraps that
-directory in a tar archive so GitHub artifact downloads preserve the executable bit.
+`.github/workflows/standalone.yml` and `.github/workflows/standalone-offline.yml` call the shared
+`.github/workflows/standalone-build.yml` implementation. It invokes the conda-ship GitHub Action
+pinned to the full 0.9.0 release commit. The action downloads the matching builder and runtime
+template, verifies their GitHub attestations and release checksums, runs the dry-run preflight,
+builds the embedded executable, and exposes the full output directory for artifact upload. The job
+wraps that directory in an uncompressed tar archive so GitHub artifact downloads preserve the
+executable bit without recompressing the embedded conda archives.
 
 After stopping the temporary channel server, the job verifies the generated checksums and strict
 validation of conda-ship's ad hoc macOS code signature before exercising the executable from a clean
 managed prefix. Developer ID signing and notarization remain release work.
 
-The repository-owned packages are not published yet. The workflow therefore builds `./channel`,
-serves it over loopback, and creates `standalone/doc-summarizer/pixi.lock` immediately before calling
-the action. This is a POC exception to conda-ship's normal committed-lock workflow. A direct local
-channel produces filesystem package paths that conda-ship 0.9.0 cannot embed. Once these authored
-packages have stable URLs in the repository-owned channel, replace the loopback URL, commit the
-source lock, and remove its generation step.
+The repository-owned packages are not published yet. Each workflow therefore builds `./channel`,
+serves it over loopback, and creates its ignored source lock immediately before calling the action.
+This is a POC exception to conda-ship's normal committed-lock workflow. A direct local channel
+produces filesystem package paths that conda-ship 0.9.0 cannot embed. Once these authored packages
+have stable URLs in the repository-owned channel, replace the loopback URL, commit both source
+locks, and remove their generation step.
 
 The clean test prefix proves that the uploaded executable contains every conda package archive in
 its source environment. The existing end-to-end workflow installs `doc-summarizer`, downloads the
@@ -74,10 +86,18 @@ to `scripts/test_standalone.py --with-model`. The test verifies the GGUF digest,
 pointer to an unreachable HTTPS URL, and runs the application again. A successful second run proves
 that the verified model file is reused.
 
+`standalone/doc-summarizer-offline/pixi.toml` adds the package-owned GGUF and uses a distinct
+`artifact-name` and managed prefix. `scripts/test_standalone.py --expect-packaged-model` isolates the
+conda-model and Rattler caches under its temporary prefix, verifies package ownership and the exact
+bytes, routes HTTP and HTTPS through an unreachable local proxy, changes the source URL to an
+unreachable address, and runs the first inference offline.
+
 The executable is one distribution file, not one installed file. Its first run creates the managed
-prefix named `conda-model-doc-summarizer` in the platform user-data directory. The thin model package
-still downloads its GGUF on first inference. Deleting only the executable leaves that prefix and its
-model data in place.
+prefix named `conda-model-doc-summarizer` in the platform user-data directory. The offline form uses
+`conda-model-doc-summarizer-offline`. Deleting only an executable leaves its prefix and model data in
+place. conda-ship 0.9.0 can also retain extracted packages in Rattler's shared cache, so deleting the
+offline prefix does not prove that every cached copy of the GGUF is gone. The current runtime has no
+uninstall command for both locations.
 
 Use the channel with stock conda or Pixi alongside `defaults`:
 
@@ -119,6 +139,12 @@ weight while building the conda package.
 
 The model license is a separate immutable recipe source. Conda-build verifies its SHA-256 digest,
 the build checks its exact size, and the resulting package carries it under `info/licenses/`.
+
+The optional weights recipe reads the same checked-in pointer instead of duplicating its metadata.
+It disables binary relocation and prefix-file detection so conda-build never treats the GGUF as a
+relocatable executable. The immutable upstream Apache-2.0 license is included in the package. A
+public standalone release still requires the repository license tracked by issue #7 and accessible
+third-party license information.
 
 ## Add an engine
 

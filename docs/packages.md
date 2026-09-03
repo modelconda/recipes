@@ -32,7 +32,7 @@ and may select only a platform or accelerator build within the declared engine.
 | `llamacpp-engine` | GGUF → `llama.cpp` | none (CPU/Metal/CUDA) | all | The baseline: one engine, every OS, no gate. |
 | `onnx-engine` | ONNX → `onnxruntime` | `__cuda` picks cuda vs cpu build | all | A hardware *axis* on the engine — capable boxes auto-select the accelerated build. |
 | `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon. |
-| `vllm-engine` | safetensors/GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64` (CUDA) | GPU-only refusal before installation. Real vLLM runs on an NVIDIA host. |
+| `vllm-engine` | safetensors/GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64` (CUDA) | GPU-only solve and refusal path. NVIDIA execution is not currently verified. |
 | `whispercpp-engine` | ggml → `whisper.cpp` | none | all except `win-64` | Same honest gate as MLX — no upstream Windows build. |
 
 ## Models
@@ -68,7 +68,7 @@ floor (blank = fits anywhere).
 | `qwen2-vl-2b-gguf` | GGUF / image-text-to-text | llamacpp | 4 GB | all | Vision on the *same* llama.cpp engine (its `llama-mtmd-cli` binary). |
 | `bge-small-en-gguf` | GGUF / embedding | llamacpp | — | all | The retrieval half of RAG — a pinned embedding model as a dependency (powers `notes-qa`). |
 | `phi-3-mini-onnx` | ONNX / text | onnx | 4 GB | all | Solve/gate-only — proves the second cross-platform engine resolves everywhere. |
-| `qwen2.5-7b-gptq` | GPTQ / text | vllm | 16 GB | `linux-64` (CUDA) | The stable *architectural* block: ggml can't load GPTQ, so llama.cpp is hard-excluded; runs on real vLLM. |
+| `qwen2.5-7b-gptq` | GPTQ / text | vllm | 16 GB | `linux-64` (CUDA) | The stable *architectural* block: ggml can't load GPTQ, so llama.cpp is hard-excluded. The vLLM handoff is implemented but not verified on NVIDIA hardware. |
 
 ## Consumer apps
 

@@ -14,6 +14,7 @@ RECIPES = (
     "conda-model-plugin",
     "llamacpp-engine",
     "qwen2.5-0.5b-gguf",
+    "doc-summarizer",
 )
 
 

@@ -109,7 +109,7 @@ The case Ollama structurally can't serve: a distributable tool that **depends on
 
 | Package | Kind | Demonstrates |
 |---|---|---|
-| `conda-model-runtime` | `noarch: python` | The conda-free fetch mechanism (`ensure_weights`) + the `conda-model` CLI. Every engine depends on it; it's the single revert seam for the forward-compat story. |
+| `conda-model-runtime` | `noarch: python` | The manager-neutral fetch mechanism (`ensure_weights`) and `cm` CLI. Every engine depends on it, so it is the single revert seam for the forward-compat story. |
 | `conda-model-plugin` | `noarch: python` | Optional enhancement: adds the `__gpu_mem` VRAM gate and the `conda model run/search/serve/…` verbs. Not required — everything works on stock conda without it. |
 
 ---

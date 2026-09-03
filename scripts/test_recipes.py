@@ -10,7 +10,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULTS = "https://repo.anaconda.com/pkgs/main"
@@ -97,7 +97,8 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-gguf-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        assert record["build_number"] == 3
+        assert record["build_number"] == 4
+        assert "llamacpp-engine 0.3.0 h2" in record["depends"]
         files = record["files"]
         pointers = [path for path in files if path.endswith("/conda-model.json")]
         assert pointers == ["share/conda-model/qwen2.5-0.5b/conda-model.json"]
@@ -113,21 +114,42 @@ def main(argv: list[str] | None = None) -> int:
         assert len(app_records) == 1, app_records
         app_record = json.loads(app_records[0].read_text(encoding="utf-8"))
         assert app_record["version"] == "2.1.0"
-        assert app_record["build_number"] == 1
-        assert any(
-            dependency.startswith("qwen2.5-0.5b-gguf ")
-            for dependency in app_record["depends"]
-        )
+        assert app_record["build_number"] == 2
+        assert "conda-model-runtime 0.1.0 py_2" in app_record["depends"]
+        assert "qwen2.5-0.5b-gguf 1.0.0 q4_k_m_4" in app_record["depends"]
 
-        for package, minimum in (
-            ("conda-model-runtime", 1),
-            ("conda-model-plugin", 1),
-            ("llamacpp-engine", 1),
+        for package, expected_build_number in (
+            ("conda-model-runtime", 2),
+            ("conda-model-plugin", 2),
+            ("llamacpp-engine", 2),
         ):
             package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))
             assert len(package_records) == 1, package_records
             package_record = json.loads(package_records[0].read_text(encoding="utf-8"))
-            assert package_record["build_number"] >= minimum, package_record
+            assert package_record["build_number"] == expected_build_number, (
+                package_record
+            )
+            if package == "conda-model-plugin":
+                assert "conda-model-runtime 0.1.0 py_2" in package_record["depends"]
+            if package == "llamacpp-engine":
+                assert "conda-model-runtime 0.1.0 py_2" in package_record["depends"]
+            if package == "conda-model-runtime":
+                command_files = {
+                    PurePosixPath(path.replace("\\", "/")).name
+                    for path in package_record["files"]
+                }
+                assert command_files & {"cm", "cm.exe", "cm-script.py"}
+                assert not command_files & {
+                    "conda-model",
+                    "conda-model.exe",
+                    "conda-model-script.py",
+                }
+
+        command_dir = prefix / ("Scripts" if os.name == "nt" else "bin")
+        cm = command_dir / ("cm.exe" if os.name == "nt" else "cm")
+        assert cm.is_file()
+        for old_name in ("conda-model", "conda-model.exe", "conda-model-script.py"):
+            assert not (command_dir / old_name).exists()
 
         pointer = prefix / pointers[0]
         validation = """
@@ -150,6 +172,8 @@ assert pointer["files"][0]["size_bytes"] == 491400032
             )
             assert len(weight_records) == 1, weight_records
             weight_record = json.loads(weight_records[0].read_text(encoding="utf-8"))
+            assert weight_record["build_number"] == 1
+            assert "qwen2.5-0.5b-gguf 1.0.0 q4_k_m_4" in weight_record["depends"]
             relative_model = model.relative_to(prefix).as_posix()
             assert relative_model in {
                 path.replace("\\", "/") for path in weight_record["files"]
@@ -176,7 +200,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
                 _in_prefix(
                     conda,
                     prefix,
-                    "conda-model",
+                    "cm",
                     "fetch",
                     "qwen2.5-0.5b",
                     env=env,
@@ -199,7 +223,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
         else:
             assert not model.exists()
 
-        _in_prefix(conda, prefix, "conda-model", "--help")
+        _in_prefix(conda, prefix, "cm", "--help")
         _in_prefix(conda, prefix, "doc-summarizer", "--help")
         _python_in_prefix(prefix, "-m", "conda", "model", "--help")
         _python_in_prefix(

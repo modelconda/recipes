@@ -47,7 +47,8 @@ def _channel_model_builds(
 def _assert_format_variants(channel: Path) -> None:
     """The bare qwen2.5-0.5b publishes a gguf build everywhere and an mlx build only on osx-arm64;
     each carries the format-appropriate engine in its depends (see the {format}_{quant}_{hash}
-    build-string schema)."""
+    build-string schema). The platform-default format also carries the +1000 build-number tier so a
+    bare install lands on it; the non-default format stays below the tier boundary."""
     subdir = _host_subdir()
     builds = _channel_model_builds(channel, subdir)
     gguf = [b for b in builds if b["build"].startswith("gguf_q4km_")]
@@ -57,8 +58,62 @@ def _assert_format_variants(channel: Path) -> None:
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
         assert any("mlx-engine 0.20.0 h2" in b["depends"] for b in mlx), mlx
+        # mlx is the osx-arm64 default -> it carries the tier; gguf stays below it.
+        assert mlx[0]["build_number"] >= 1000, mlx
+        assert gguf[0]["build_number"] < 1000, gguf
     else:
         assert not mlx, builds
+        # gguf is the default everywhere else -> it carries the tier.
+        assert gguf[0]["build_number"] >= 1000, gguf
+
+
+def _dry_run_link_records(conda: str, channel: Path, *specs: str) -> dict[str, dict]:
+    """Solve `specs` against the recipe channel + defaults WITHOUT installing; return the planned
+    LINK records keyed by package name (each has name/version/build_string/build_number)."""
+    result = subprocess.run(
+        [
+            conda,
+            "create",
+            "--dry-run",
+            "--json",
+            "--prefix",
+            str(ROOT / ".cm-dry-run-prefix"),
+            "--override-channels",
+            "-c",
+            channel.as_uri(),
+            "-c",
+            DEFAULTS,
+            "python=3.13",
+            *specs,
+        ],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    plan = json.loads(result.stdout)
+    link = plan.get("actions", {}).get("LINK", [])
+    return {record["name"]: record for record in link}
+
+
+def _assert_platform_default(conda: str, channel: Path) -> None:
+    """A bare `conda install qwen2.5-0.5b` must default to the platform's format via build number:
+    mlx on osx-arm64, gguf elsewhere. An explicit build bracket still overrides the default."""
+    subdir = _host_subdir()
+    default = _dry_run_link_records(conda, channel, "qwen2.5-0.5b")["qwen2.5-0.5b"]
+    build = default.get("build_string") or default.get("build", "")
+    if subdir == "osx-arm64":
+        assert build.startswith("mlx_4bit_"), default
+        assert default["build_number"] >= 1000, default
+        # Explicit bracket overrides the numeric default back to gguf.
+        override = _dry_run_link_records(conda, channel, "qwen2.5-0.5b[build=gguf_*]")[
+            "qwen2.5-0.5b"
+        ]
+        override_build = override.get("build_string") or override.get("build", "")
+        assert override_build.startswith("gguf_q4km_"), override
+    else:
+        assert build.startswith("gguf_q4km_"), default
+        assert default["build_number"] >= 1000, default
 
 
 def _run(command: list[str], env: dict[str, str] | None = None) -> None:
@@ -115,6 +170,7 @@ def main(argv: list[str] | None = None) -> int:
         raise RuntimeError("conda is required to test recipes")
 
     _assert_format_variants(channel)
+    _assert_platform_default(conda, channel)
 
     with tempfile.TemporaryDirectory(prefix="conda-model-recipes-") as temporary:
         prefix = Path(temporary) / "env"
@@ -149,9 +205,13 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        assert record["build_number"] == 6
-        # Selection globs use the stable format and quant prefix. The pointer keeps
-        # the canonical quant value, while the build token strips underscores.
+        # doc-summarizer pins the gguf build; its build number carries the platform tier -- 0 on
+        # osx-arm64 (mlx is the default there) and +1000 everywhere else (gguf is the default).
+        expected_gguf_number = 6 if _host_subdir() == "osx-arm64" else 1006
+        assert record["build_number"] == expected_gguf_number, record
+        # Build-string schema {format}_{quant}_{hash}: the `gguf_q4km_` prefix is contractual
+        # (globs match it) and the quant token strips underscores (q4_k_m -> q4km) while the
+        # pointer keeps the canonical value.
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
         assert "llamacpp-engine 0.3.0 h3" in record["depends"]

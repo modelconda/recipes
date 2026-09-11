@@ -101,6 +101,65 @@ def _dry_run_link_records(
     return {record["name"]: record for record in link}
 
 
+def _solve_fails(conda: str, channel: Path, *specs: str) -> bool:
+    """True if conda cannot satisfy `specs` against the recipe channel + defaults (dry-run)."""
+    try:
+        _dry_run_link_records(conda, channel, *specs)
+    except subprocess.CalledProcessError:
+        return True
+    return False
+
+
+def _assert_format_mutex(conda: str, channel: Path) -> None:
+    """The model-format metapackage is an environment-wide weight-format mutex: at most one build of
+    the single `model-format` package installs, so two models of different formats cannot co-exist.
+
+    Cases 2/3 only bite on osx-arm64, where qwen's platform DEFAULT (mlx) disagrees with gemma's
+    gguf-only requirement -- elsewhere both models are gguf by default and the mutex is trivially
+    satisfied. gemma-2-2b is gguf-only on every subdir."""
+    subdir = _host_subdir()
+
+    # Case 1/2: bare defaults co-install and share ONE model-format build. On osx-arm64 qwen's
+    # default is mlx, but gemma is gguf-only, so the solver drops qwen from its mlx default to gguf
+    # to satisfy the single model-format package -- the mutex (agreement) beats the build-number
+    # default (preference).
+    plan = _dry_run_link_records(conda, channel, "qwen2.5-0.5b", "gemma-2-2b")
+    formats = [r for r in plan.values() if r["name"] == "model-format"]
+    assert len(formats) == 1, plan
+    mutex_build = formats[0].get("build_string") or formats[0].get("build", "")
+    assert mutex_build == "gguf", formats
+    qwen_build = plan["qwen2.5-0.5b"].get("build_string") or plan["qwen2.5-0.5b"].get(
+        "build", ""
+    )
+    gemma_build = plan["gemma-2-2b"].get("build_string") or plan["gemma-2-2b"].get(
+        "build", ""
+    )
+    assert qwen_build.startswith("gguf_q4km_"), plan["qwen2.5-0.5b"]
+    assert gemma_build.startswith("gguf_q4km_"), plan["gemma-2-2b"]
+
+    # Case 3: qwen PINNED to mlx wants model-format mlx while gemma needs model-format gguf -- the
+    # single model-format package cannot satisfy both, so the solve is UNSAT. A hard pin, unlike the
+    # soft default in case 1, cannot be relaxed. (Only meaningful on osx-arm64, where an mlx build
+    # exists at all.)
+    if subdir == "osx-arm64":
+        assert _solve_fails(
+            conda, channel, "qwen2.5-0.5b[build=mlx_*]", "gemma-2-2b"
+        ), "expected UNSAT for mlx-pinned qwen alongside gguf-only gemma"
+
+    # Case 4: an env-wide `model-format=*=gguf` force resolves both models to gguf.
+    forced = _dry_run_link_records(
+        conda, channel, "qwen2.5-0.5b", "gemma-2-2b", "model-format=*=gguf"
+    )
+    forced_qwen = forced["qwen2.5-0.5b"].get("build_string") or forced[
+        "qwen2.5-0.5b"
+    ].get("build", "")
+    forced_gemma = forced["gemma-2-2b"].get("build_string") or forced["gemma-2-2b"].get(
+        "build", ""
+    )
+    assert forced_qwen.startswith("gguf_q4km_"), forced["qwen2.5-0.5b"]
+    assert forced_gemma.startswith("gguf_q4km_"), forced["gemma-2-2b"]
+
+
 def _assert_platform_default(
     conda: str,
     channel: Path,
@@ -182,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
 
     _assert_format_variants(channel)
     _assert_platform_default(conda, channel, python=args.python, solver=args.solver)
+    _assert_format_mutex(conda, channel)
 
     with tempfile.TemporaryDirectory(prefix="conda-model-recipes-") as temporary:
         prefix = Path(temporary) / "env"

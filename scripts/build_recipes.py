@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import platform
 import shutil
 import subprocess
 import sys
@@ -15,10 +16,18 @@ BASE_RECIPES = (
     "conda-model-runtime",
     "conda-model-plugin",
     "llamacpp-engine",
+    "mlx-engine",
     "qwen2.5-0.5b",
     "doc-summarizer",
 )
 MODEL_WEIGHTS_RECIPE = "qwen2.5-0.5b-weights"
+# Recipes that only build on Apple Silicon: mlx-engine pins mlx-lm (osx-arm64 only on pkgs/main),
+# and the model's mlx format variant is `skip:`ped elsewhere, so it needs no engine off-Apple.
+OSX_ARM64_ONLY_RECIPES = frozenset({"mlx-engine"})
+
+
+def _is_osx_arm64() -> bool:
+    return sys.platform == "darwin" and platform.machine() == "arm64"
 
 
 def _run(command: list[str]) -> None:
@@ -34,7 +43,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     _run([sys.executable, str(ROOT / "scripts" / "test_recipe_metadata.py")])
-    recipes = list(BASE_RECIPES)
+    recipes = [
+        name
+        for name in BASE_RECIPES
+        if _is_osx_arm64() or name not in OSX_ARM64_ONLY_RECIPES
+    ]
     if args.include_model_weights:
         recipes.insert(recipes.index("doc-summarizer"), MODEL_WEIGHTS_RECIPE)
 

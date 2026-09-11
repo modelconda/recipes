@@ -5,7 +5,7 @@ The supported local channel is built from five checked-in recipes under `recipes
 1. `conda-model-runtime`
 2. `conda-model-plugin`
 3. `llamacpp-engine`
-4. `qwen2.5-0.5b-gguf`
+4. `qwen2.5-0.5b`
 5. `doc-summarizer`
 
 The runtime and plugin are `noarch: python` packages. The engine is a metadata-only
@@ -13,7 +13,7 @@ The runtime and plugin are `noarch: python` packages. The engine is a metadata-o
 a thin package with one pointer and no weight files. The application is a `noarch: python` package
 that depends on the model and calls the existing runtime command code.
 
-`qwen2.5-0.5b-gguf-weights` is an optional sixth recipe for the fully offline standalone POC. It is
+`qwen2.5-0.5b-weights` is an optional sixth recipe for the fully offline standalone POC. It is
 not part of the normal channel build. The package owns only the pinned GGUF and depends exactly on
 the canonical pointer build.
 
@@ -102,7 +102,7 @@ uninstall command for both locations.
 Use the channel with stock conda or Pixi alongside `defaults`:
 
 ```bash
-conda create -n model-demo --override-channels -c ./channel -c defaults qwen2.5-0.5b-gguf
+conda create -n model-demo --override-channels -c ./channel -c defaults qwen2.5-0.5b
 ```
 
 ```toml
@@ -111,7 +111,7 @@ channels = ["./channel", "https://repo.anaconda.com/pkgs/main"]
 platforms = ["linux-64"]
 
 [dependencies]
-qwen2.5-0.5b-gguf = "*"
+qwen2.5-0.5b = "*"
 ```
 
 ## Author a model pointer

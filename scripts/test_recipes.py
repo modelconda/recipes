@@ -9,11 +9,56 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULTS = "https://repo.anaconda.com/pkgs/main"
+
+
+def _host_subdir() -> str:
+    """The conda subdir of the build host (matches where an arch package lands in the channel)."""
+    import platform
+
+    machine = platform.machine().lower()
+    if sys.platform == "darwin":
+        return "osx-arm64" if machine in ("arm64", "aarch64") else "osx-64"
+    if sys.platform.startswith("win"):
+        return "win-64"
+    return "linux-aarch64" if machine in ("arm64", "aarch64") else "linux-64"
+
+
+def _channel_model_builds(
+    channel: Path, subdir: str, name: str = "qwen2.5-0.5b"
+) -> list[dict]:
+    """Return the repodata records for every build of `name` in the channel's subdir."""
+    repodata = json.loads(
+        (channel / subdir / "repodata.json").read_text(encoding="utf-8")
+    )
+    out: list[dict] = []
+    for section in ("packages", "packages.conda"):
+        for meta in repodata.get(section, {}).values():
+            if meta.get("name") == name and meta.get("version") == "1.0.0":
+                out.append(meta)
+    return out
+
+
+def _assert_format_variants(channel: Path) -> None:
+    """The bare qwen2.5-0.5b publishes a gguf build everywhere and an mlx build only on osx-arm64;
+    each carries the format-appropriate engine in its depends (see the {format}_{quant}_{hash}
+    build-string schema)."""
+    subdir = _host_subdir()
+    builds = _channel_model_builds(channel, subdir)
+    gguf = [b for b in builds if b["build"].startswith("gguf_q4km_")]
+    mlx = [b for b in builds if b["build"].startswith("mlx_4bit_")]
+    assert len(gguf) == 1, builds
+    assert any("llamacpp-engine 0.3.0 h2" in b["depends"] for b in gguf), gguf
+    if subdir == "osx-arm64":
+        assert len(mlx) == 1, builds
+        assert any("mlx-engine 0.20.0 h1" in b["depends"] for b in mlx), mlx
+    else:
+        assert not mlx, builds
 
 
 def _run(command: list[str], env: dict[str, str] | None = None) -> None:
@@ -68,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     conda = shutil.which("conda")
     if not conda:
         raise RuntimeError("conda is required to test recipes")
+
+    _assert_format_variants(channel)
 
     with tempfile.TemporaryDirectory(prefix="conda-model-recipes-") as temporary:
         prefix = Path(temporary) / "env"

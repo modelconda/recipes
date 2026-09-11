@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         env["CONDA_MODEL_CACHE"] = str(Path(temporary) / "model-cache")
         packages = ["conda-model-plugin", "doc-summarizer"]
         if args.include_model_weights:
-            packages.append("qwen2.5-0.5b-gguf-weights")
+            packages.append("qwen2.5-0.5b-weights")
         _run(
             [
                 conda,
@@ -94,19 +94,26 @@ def main(argv: list[str] | None = None) -> int:
             env,
         )
 
-        records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-gguf-[0-9]*.json"))
+        # The bare model package name is `qwen2.5-0.5b`; the `-[0-9]` guard excludes the
+        # `qwen2.5-0.5b-weights` record (whose next char is a letter).
+        records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
         assert record["build_number"] == 4
+        # Build-string schema {format}_{quant}_{hash}: the `gguf_q4km_` prefix is contractual
+        # (globs match it) and the quant token strips underscores (q4_k_m -> q4km) while the
+        # pointer keeps the canonical value.
+        assert record["build"].startswith("gguf_q4km_"), record["build"]
+        assert "q4_k_m" not in record["build"], record["build"]
         assert "llamacpp-engine 0.3.0 h2" in record["depends"]
         files = record["files"]
         pointers = [path for path in files if path.endswith("/conda-model.json")]
         assert pointers == ["share/conda-model/qwen2.5-0.5b/conda-model.json"]
         assert not any(path.lower().endswith(".gguf") for path in files)
         expected_hook = (
-            "Scripts/.qwen2.5-0.5b-gguf-pre-unlink.bat"
+            "Scripts/.qwen2.5-0.5b-pre-unlink.bat"
             if os.name == "nt"
-            else "bin/.qwen2.5-0.5b-gguf-pre-unlink.sh"
+            else "bin/.qwen2.5-0.5b-pre-unlink.sh"
         )
         assert expected_hook in files
 
@@ -116,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         assert app_record["version"] == "2.1.0"
         assert app_record["build_number"] == 2
         assert "conda-model-runtime 0.1.0 py_2" in app_record["depends"]
-        assert "qwen2.5-0.5b-gguf 1.0.0 q4_k_m_4" in app_record["depends"]
+        assert "qwen2.5-0.5b 1.0.0 gguf_q4km_*" in app_record["depends"]
 
         for package, expected_build_number in (
             ("conda-model-runtime", 2),
@@ -168,12 +175,12 @@ assert pointer["files"][0]["size_bytes"] == 491400032
         model = pointer.parent / "qwen2.5-0.5b-instruct-q4_k_m.gguf"
         if args.include_model_weights:
             weight_records = list(
-                (prefix / "conda-meta").glob("qwen2.5-0.5b-gguf-weights-*.json")
+                (prefix / "conda-meta").glob("qwen2.5-0.5b-weights-*.json")
             )
             assert len(weight_records) == 1, weight_records
             weight_record = json.loads(weight_records[0].read_text(encoding="utf-8"))
             assert weight_record["build_number"] == 1
-            assert "qwen2.5-0.5b-gguf 1.0.0 q4_k_m_4" in weight_record["depends"]
+            assert "qwen2.5-0.5b 1.0.0 gguf_q4km_*" in weight_record["depends"]
             relative_model = model.relative_to(prefix).as_posix()
             assert relative_model in {
                 path.replace("\\", "/") for path in weight_record["files"]
@@ -216,7 +223,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
                 "--prefix",
                 str(prefix),
                 "--yes",
-                "qwen2.5-0.5b-gguf-weights",
+                "qwen2.5-0.5b-weights",
             )
             assert not model.exists()
             assert pointer.is_file()
@@ -280,7 +287,7 @@ _write_ownership_receipt(
             "--prefix",
             str(prefix),
             "--yes",
-            "qwen2.5-0.5b-gguf",
+            "qwen2.5-0.5b",
         )
         assert not pointer.exists()
         assert not owned.exists()

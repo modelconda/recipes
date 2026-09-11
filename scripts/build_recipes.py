@@ -14,10 +14,10 @@ BASE_RECIPES = (
     "conda-model-runtime",
     "conda-model-plugin",
     "llamacpp-engine",
-    "qwen2.5-0.5b-gguf",
+    "qwen2.5-0.5b",
     "doc-summarizer",
 )
-MODEL_WEIGHTS_RECIPE = "qwen2.5-0.5b-gguf-weights"
+MODEL_WEIGHTS_RECIPE = "qwen2.5-0.5b-weights"
 
 
 def _run(command: list[str]) -> None:

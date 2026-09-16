@@ -1,19 +1,15 @@
 # Package authoring
 
-The supported local channel is built from five checked-in recipes under `recipes/`:
+The local channel is built from checked-in recipes under `recipes/`.
+[The build script](../scripts/build_recipes.py) defines the recipe order, and
+[the package catalog](packages.md) describes the models and engines.
 
-1. `conda-model-runtime`
-2. `conda-model-plugin`
-3. `llamacpp-engine`
-4. `qwen2.5-0.5b`
-5. `doc-summarizer`
+The runtime and plugin are `noarch: python` packages. Engine wrappers are metadata-only
+packages that depend on the real runtimes from `defaults`. Each model build contains its selected
+pointer without weight files. Consumer applications depend on models and use the runtime for
+weight materialization and execution.
 
-The runtime and plugin are `noarch: python` packages. The engine is a metadata-only
-`noarch: generic` package that depends on the real `llama.cpp` package from `defaults`. The model is
-a thin package with one pointer and no weight files. The application is a `noarch: python` package
-that depends on the model and calls the existing runtime command code.
-
-`qwen2.5-0.5b-weights` is an optional sixth recipe for the fully offline standalone POC. It is
+`qwen2.5-0.5b-weights` is an optional recipe for the fully offline standalone POC. It is
 not part of the normal channel build. The package owns only the pinned GGUF and depends on
 the matching pointer content. Compatible packaging rebuilds may share that content.
 
@@ -127,10 +123,11 @@ qwen2.5-0.5b = "*"
 
 ## Author a model pointer
 
-Each model recipe owns one `conda-model.json`. That file is the source of truth for package metadata,
-plugin prefetch, runtime materialization, and dispatch. Do not generate a second copy under `info/`.
-The build script loads the checked-in file through `conda_model_runtime.ensure.load_pointer` before
-installing its normalized JSON representation beneath:
+Each model format and quantization variant selects a checked-in pointer file. The selected pointer
+is the source of truth for package metadata, plugin prefetch, runtime materialization, and dispatch.
+Do not generate a second copy under `info/`. The build script loads that file through
+`conda_model_runtime.ensure.load_pointer` before installing its normalized JSON representation
+beneath the same canonical path:
 
 ```text
 share/conda-model/<model_id>/conda-model.json
@@ -144,8 +141,8 @@ A remotely fetched file must declare all of these values:
 - an exact positive byte size
 - one portable relative filename
 
-The canonical recipe packages only Q4_K_M. A future quantization is another build of the same model
-package, with its own checked-in pointer, build string, digest, and size. It must not download the
+Each format or quantization is another build of the same model package, with its own checked-in
+pointer, build string, digest, and size. It must not download the
 weight while building the conda package.
 
 The model license is a separate immutable recipe source. Conda-build verifies its SHA-256 digest,

@@ -101,29 +101,59 @@ def _dry_run_link_records(
     return {record["name"]: record for record in link}
 
 
-def _solve_fails(conda: str, channel: Path, *specs: str) -> bool:
-    """True if conda cannot satisfy `specs` against the recipe channel + defaults (dry-run)."""
+def _solve_fails(
+    conda: str,
+    channel: Path,
+    *specs: str,
+    reason: str,
+    python: str = "3.13",
+    solver: str = "libmamba",
+    env: dict[str, str] | None = None,
+) -> bool:
+    """Check that solving fails for the expected package requirement."""
     try:
-        _dry_run_link_records(conda, channel, *specs)
-    except subprocess.CalledProcessError:
+        _dry_run_link_records(
+            conda, channel, *specs, python=python, solver=solver, env=env
+        )
+    except subprocess.CalledProcessError as exc:
+        try:
+            error = json.loads(exc.stdout)
+        except (json.JSONDecodeError, TypeError):
+            raise exc from None
+        if not isinstance(error, dict) or error.get("exception_name") not in (
+            "UnsatisfiableError",
+            "LibMambaUnsatisfiableError",
+            "PackagesNotFoundError",
+        ):
+            raise
+        details = "\n".join(
+            value
+            for field in ("message", "error")
+            if isinstance(value := error.get(field), str)
+        )
+        if reason not in details:
+            raise
         return True
     return False
 
 
-def _assert_format_mutex(conda: str, channel: Path) -> None:
-    """The model-format metapackage is an environment-wide weight-format mutex: at most one build of
-    the single `model-format` package installs, so two models of different formats cannot co-exist.
-
-    Cases 2/3 only bite on osx-arm64, where qwen's platform DEFAULT (mlx) disagrees with gemma's
-    gguf-only requirement -- elsewhere both models are gguf by default and the mutex is trivially
-    satisfied. gemma-2-2b is gguf-only on every subdir."""
+def _assert_format_mutex(
+    conda: str,
+    channel: Path,
+    *,
+    python: str = "3.13",
+    solver: str = "libmamba",
+) -> None:
+    """Check that models agree on their format and reject conflicting explicit pins."""
     subdir = _host_subdir()
 
     # Case 1/2: bare defaults co-install and share ONE model-format build. On osx-arm64 qwen's
     # default is mlx, but gemma is gguf-only, so the solver drops qwen from its mlx default to gguf
     # to satisfy the single model-format package -- the mutex (agreement) beats the build-number
     # default (preference).
-    plan = _dry_run_link_records(conda, channel, "qwen2.5-0.5b", "gemma-2-2b")
+    plan = _dry_run_link_records(
+        conda, channel, "qwen2.5-0.5b", "gemma-2-2b", python=python, solver=solver
+    )
     formats = [r for r in plan.values() if r["name"] == "model-format"]
     assert len(formats) == 1, plan
     mutex_build = formats[0].get("build_string") or formats[0].get("build", "")
@@ -143,12 +173,26 @@ def _assert_format_mutex(conda: str, channel: Path) -> None:
     # exists at all.)
     if subdir == "osx-arm64":
         assert _solve_fails(
-            conda, channel, "qwen2.5-0.5b[build=mlx_*]", "gemma-2-2b"
+            conda,
+            channel,
+            "qwen2.5-0.5b[build=mlx_*]",
+            "gemma-2-2b",
+            # Classic can report a shared runtime in the conflict explanation.
+            # Both individual model selections have succeeded above.
+            reason="qwen2.5-0.5b" if solver == "classic" else "model-format",
+            python=python,
+            solver=solver,
         ), "expected UNSAT for mlx-pinned qwen alongside gguf-only gemma"
 
     # Case 4: an env-wide `model-format=*=gguf` force resolves both models to gguf.
     forced = _dry_run_link_records(
-        conda, channel, "qwen2.5-0.5b", "gemma-2-2b", "model-format=*=gguf"
+        conda,
+        channel,
+        "qwen2.5-0.5b",
+        "gemma-2-2b",
+        "model-format=*=gguf",
+        python=python,
+        solver=solver,
     )
     forced_qwen = forced["qwen2.5-0.5b"].get("build_string") or forced[
         "qwen2.5-0.5b"
@@ -158,6 +202,86 @@ def _assert_format_mutex(conda: str, channel: Path) -> None:
     )
     assert forced_qwen.startswith("gguf_q4km_"), forced["qwen2.5-0.5b"]
     assert forced_gemma.startswith("gguf_q4km_"), forced["gemma-2-2b"]
+
+    _assert_installed_format_mutex(conda, channel, python=python, solver=solver)
+
+
+def _assert_installed_format_mutex(
+    conda: str,
+    channel: Path,
+    *,
+    python: str,
+    solver: str,
+) -> None:
+    """Adding Gemma must adjust an installed Qwen without bypassing explicit pins."""
+    with tempfile.TemporaryDirectory(
+        prefix="conda-model-installed-mutex-"
+    ) as temporary:
+        prefix = Path(temporary) / "env"
+        env = {
+            **os.environ,
+            "CONDA_MODEL_NO_PREFETCH": "1",
+            "CONDA_MODEL_CACHE": str(Path(temporary) / "model-cache"),
+        }
+        options = [
+            "--prefix",
+            str(prefix),
+            "--solver",
+            solver,
+            "--override-channels",
+            "-c",
+            channel.as_uri(),
+            "-c",
+            DEFAULTS,
+        ]
+        _run(
+            [conda, "create", "--yes", *options, f"python={python}", "qwen2.5-0.5b"],
+            env,
+        )
+        records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
+        assert len(records) == 1, records
+        qwen = json.loads(records[0].read_text(encoding="utf-8"))
+        default = "mlx_4bit_" if _host_subdir() == "osx-arm64" else "gguf_q4km_"
+        assert qwen["build"].startswith(default), qwen
+
+        _run([conda, "install", "--yes", *options, "gemma-2-2b"], env)
+        for name, expected in (
+            ("qwen2.5-0.5b", "gguf_q4km_"),
+            ("gemma-2-2b", "gguf_q4km_"),
+            ("model-format", "gguf"),
+        ):
+            records = list((prefix / "conda-meta").glob(f"{name}-[0-9]*.json"))
+            assert len(records) == 1, records
+            record = json.loads(records[0].read_text(encoding="utf-8"))
+            assert record["build"].startswith(expected), record
+
+        if _host_subdir() == "osx-arm64":
+            result = subprocess.run(
+                [
+                    conda,
+                    "install",
+                    "--dry-run",
+                    "--json",
+                    *options,
+                    "qwen2.5-0.5b[build=mlx_*]",
+                    "gemma-2-2b=1.0.0",
+                ],
+                cwd=ROOT,
+                env=env,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            assert result.returncode != 0, result.stdout
+            error = json.loads(result.stdout)
+            assert error.get("exception_name") in (
+                "UnsatisfiableError",
+                "LibMambaUnsatisfiableError",
+            ), error
+            reason = "qwen2.5-0.5b" if solver == "classic" else "model-format"
+            assert reason in "\n".join(
+                str(error.get(field, "")) for field in ("message", "error")
+            ), error
 
 
 def _assert_platform_default(
@@ -241,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
 
     _assert_format_variants(channel)
     _assert_platform_default(conda, channel, python=args.python, solver=args.solver)
-    _assert_format_mutex(conda, channel)
+    _assert_format_mutex(conda, channel, python=args.python, solver=args.solver)
 
     with tempfile.TemporaryDirectory(prefix="conda-model-recipes-") as temporary:
         prefix = Path(temporary) / "env"
@@ -275,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        expected_gguf_number = 6 if _host_subdir() == "osx-arm64" else 1006
+        expected_gguf_number = 7 if _host_subdir() == "osx-arm64" else 1007
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
@@ -295,7 +419,7 @@ def main(argv: list[str] | None = None) -> int:
         assert len(app_records) == 1, app_records
         app_record = json.loads(app_records[0].read_text(encoding="utf-8"))
         assert app_record["version"] == "2.1.0"
-        assert app_record["build_number"] == 3
+        assert app_record["build_number"] == 4
         assert "conda-model-runtime 0.1.0 py_3" in app_record["depends"]
         assert "qwen2.5-0.5b 1.0.0 gguf_q4km_*" in app_record["depends"]
 

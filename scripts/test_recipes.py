@@ -53,10 +53,10 @@ def _assert_format_variants(channel: Path) -> None:
     gguf = [b for b in builds if b["build"].startswith("gguf_q4km_")]
     mlx = [b for b in builds if b["build"].startswith("mlx_4bit_")]
     assert len(gguf) == 1, builds
-    assert any("llamacpp-engine 0.3.0 h2" in b["depends"] for b in gguf), gguf
+    assert any("llamacpp-engine 0.3.0 h3" in b["depends"] for b in gguf), gguf
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
-        assert any("mlx-engine 0.20.0 h1" in b["depends"] for b in mlx), mlx
+        assert any("mlx-engine 0.20.0 h2" in b["depends"] for b in mlx), mlx
     else:
         assert not mlx, builds
 
@@ -149,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        assert record["build_number"] == 5
+        assert record["build_number"] == 6
         # Selection globs use the stable format and quant prefix. The pointer keeps
         # the canonical quant value, while the build token strips underscores.
         assert record["build"].startswith("gguf_q4km_"), record["build"]

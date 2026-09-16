@@ -93,12 +93,6 @@ jobs:
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
           environments: package
-      - name: Build channel
-        run: pixi run --locked --environment package build-channel
-      - name: Test on Python 3.10 with classic
-        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10 --solver classic
-      - name: Test on Python 3.14 with libmamba
-        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14 --solver libmamba
       - name: Probe defaults-only macOS runtime hardlinks
         if: ${{ !cancelled() && matrix.os == 'macos-15' }}
         timeout-minutes: 20
@@ -110,3 +104,9 @@ jobs:
           name: f29-stock-conda-${{ github.sha }}
           path: ${{ runner.temp }}/f29-stock-conda/evidence
           retention-days: 7
+      - name: Build channel
+        run: pixi run --locked --environment package build-channel
+      - name: Test on Python 3.10 with classic
+        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10 --solver classic
+      - name: Test on Python 3.14 with libmamba
+        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14 --solver libmamba

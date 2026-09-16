@@ -49,7 +49,7 @@ floor (blank = fits anywhere).
 
 | Package | Family | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|
-| `qwen2.5-0.5b` | Qwen | — | all | The canonical thin-pointer package uses Q4_K_M. Q8_0 remains a legacy teaching variant. |
+| `qwen2.5-0.5b` | Qwen | — | all | Bare-named thin pointer with format/quant build variants. Publishes `gguf_q4km_*` and `gguf_q80_*` on all platforms plus `mlx_4bit_*` on osx-arm64. Q4_K_M is the GGUF default. Apple Silicon prefers MLX 4bit. Select with e.g. `qwen2.5-0.5b[build=gguf_q80_*]`. |
 | `gemma-2-2b-gguf` | Google | 4 GB | all | A second vendor, runnable. |
 | `phi-3.5-mini-gguf` | Microsoft | 4 GB | all | A third vendor, runnable. |
 | `mistral-7b-gguf` | Mistral | 8 GB | all | A fourth vendor. |

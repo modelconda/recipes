@@ -365,6 +365,75 @@ def _in_prefix(
     )
 
 
+def _diagnose_llama_cli(conda: str, prefix: Path) -> None:
+    """Inspect only files in the failing test prefix on macOS."""
+    import fcntl
+
+    def relative_path(path: Path) -> str:
+        resolved = path.resolve()
+        if resolved.is_relative_to(prefix.resolve()):
+            return str(resolved.relative_to(prefix.resolve()))
+        return "<outside test prefix>"
+
+    for name in ("llama.cpp", "libllama"):
+        for path in (prefix / "conda-meta").glob(f"{name}-*.json"):
+            record = json.loads(path.read_text())
+            print(
+                "llama package:",
+                {key: record.get(key) for key in ("name", "version", "build")},
+                "link type:",
+                record.get("link", {}).get("type"),
+                flush=True,
+            )
+    paths = [
+        prefix / "bin/llama-cli",
+        prefix / "lib/libllama-cli-impl.dylib",
+        prefix / "lib/libllama-common.0.dylib",
+    ]
+    paths.extend(sorted((prefix / "lib").glob("libllama-common.0.*.dylib")))
+    for path in paths:
+        details: dict[str, object] = {
+            "path": str(path.relative_to(prefix)),
+            "exists": path.exists(),
+            "symlink": path.is_symlink(),
+            "resolved": relative_path(path),
+        }
+        if path.exists():
+            stat = path.stat()
+            details.update(device=stat.st_dev, inode=stat.st_ino, nlink=stat.st_nlink)
+            with path.open("rb") as stream:
+                # Darwin F_GETPATH returns the kernel's path for this descriptor.
+                fd_path = fcntl.fcntl(stream.fileno(), 50, bytes(1024))
+            details["fd_path"] = relative_path(
+                Path(os.fsdecode(fd_path.split(bytes(1), 1)[0]))
+            )
+        print("llama file:", json.dumps(details), flush=True)
+    _in_prefix(
+        conda,
+        prefix,
+        "python",
+        "-c",
+        "from pathlib import Path; import shutil, sys; "
+        "print('Activated llama-cli in test prefix:', "
+        "Path(shutil.which('llama-cli') or '').resolve().is_relative_to("
+        "Path(sys.prefix).resolve()), flush=True)",
+    )
+    print("Checking absolute test-prefix llama-cli:", flush=True)
+    _run([str(prefix / "bin/llama-cli"), "--version"])
+
+
+def _assert_llama_cli_version(conda: str, prefix: Path) -> None:
+    try:
+        _in_prefix(conda, prefix, "llama-cli", "--version")
+    except subprocess.CalledProcessError:
+        if sys.platform == "darwin":
+            try:
+                _diagnose_llama_cli(conda, prefix)
+            except Exception as error:
+                print("llama diagnostics failed:", type(error).__name__, flush=True)
+        raise
+
+
 def _python_in_prefix(prefix: Path, *args: str) -> None:
     python = prefix / ("python.exe" if os.name == "nt" else "bin/python")
     _run([str(python), *args])
@@ -629,7 +698,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
             str(prefix),
             "qwen2.5-0.5b",
         )
-        _in_prefix(conda, prefix, "llama-cli", "--version")
+        _assert_llama_cli_version(conda, prefix)
 
         resolver = """
 import sys

@@ -54,21 +54,18 @@ def _assert_format_variants(channel: Path) -> None:
     mlx = [b for b in builds if b["build"].startswith("mlx_4bit_")]
     assert len(gguf_q4km) == 1, builds
     assert len(gguf_q80) == 1, builds
-    # Underscores are stripped in the build string only; no build carries the canonical `q8_0`/`q4_k_m`.
+    # Canonical quant names retain underscores only inside their pointers.
     assert not any("q4_k_m" in b or "q8_0" in b for b in by_build), builds
     for b in (*gguf_q4km, *gguf_q80):
         assert "llamacpp-engine 0.3.0 h3" in b["depends"], b
-    # Within gguf, the default quant (q4_k_m) outranks q8_0 by the +100 quant tier.
     assert gguf_q4km[0]["build_number"] == gguf_q80[0]["build_number"] + 100, builds
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
         assert "mlx-engine 0.20.0 h2" in mlx[0]["depends"], mlx
-        # mlx is the osx-arm64 default -> highest number; both gguf builds stay below the tier.
         assert mlx[0]["build_number"] >= 1000, mlx
         assert gguf_q4km[0]["build_number"] < 1000, gguf_q4km
     else:
         assert not mlx, builds
-        # gguf is the default everywhere else -> its default quant carries the format tier.
         assert gguf_q4km[0]["build_number"] >= 1000, gguf_q4km
 
 
@@ -134,6 +131,7 @@ def _solve_fails(
             "UnsatisfiableError",
             "LibMambaUnsatisfiableError",
             "PackagesNotFoundError",
+            "PackagesNotFoundInChannelsError",
         ):
             raise
         details = "\n".join(
@@ -301,7 +299,7 @@ def _assert_platform_default(
     python: str = "3.13",
     solver: str = "libmamba",
 ) -> None:
-    """Check the native format preference and explicit GGUF selection."""
+    """Check format and quant preferences, selections, and unavailable combinations."""
     subdir = _host_subdir()
     default = _dry_run_link_records(
         conda, channel, "qwen2.5-0.5b", python=python, solver=solver
@@ -319,14 +317,29 @@ def _assert_platform_default(
         assert build.startswith("gguf_q4km_"), default
         assert default["build_number"] >= 1000, default
 
-    # The quant axis is selectable by build glob on every platform, regardless of the default.
     for glob, prefix in (
         ("qwen2.5-0.5b[build=gguf_q4km_*]", "gguf_q4km_"),
         ("qwen2.5-0.5b[build=gguf_q80_*]", "gguf_q80_"),
     ):
-        rec = _dry_run_link_records(conda, channel, glob)["qwen2.5-0.5b"]
+        rec = _dry_run_link_records(conda, channel, glob, python=python, solver=solver)[
+            "qwen2.5-0.5b"
+        ]
         rec_build = rec.get("build_string") or rec.get("build", "")
         assert rec_build.startswith(prefix), (glob, rec)
+
+    unavailable = ["gguf_4bit_*", "mlx_q4km_*", "mlx_q80_*"]
+    if subdir != "osx-arm64":
+        unavailable.append("mlx_4bit_*")
+    for build_glob in unavailable:
+        spec = f"qwen2.5-0.5b[build={build_glob}]"
+        assert _solve_fails(
+            conda,
+            channel,
+            spec,
+            reason=build_glob,
+            python=python,
+            solver=solver,
+        ), spec
 
 
 def _run(command: list[str], env: dict[str, str] | None = None) -> None:

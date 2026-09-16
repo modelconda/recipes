@@ -26,6 +26,7 @@ def recipe_solves() -> dict[str, Any]:
             "UnsatisfiableError",
             "LibMambaUnsatisfiableError",
             "PackagesNotFoundError",
+            "PackagesNotFoundInChannelsError",
         )
         for field in ("error", "message")
     ]

@@ -81,7 +81,7 @@ def main() -> int:
         subprocess.run([str(cm), "fetch", MODEL], env=env, check=True, timeout=900)
         pointer_path = prefix / "share/conda-model" / MODEL / "conda-model.json"
         expected = json.loads(
-            (ROOT / "recipes" / MODEL / "conda-model-mlx.json").read_text(
+            (ROOT / "recipes" / MODEL / "conda-model-mlx-4bit.json").read_text(
                 encoding="utf-8"
             )
         )

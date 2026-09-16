@@ -57,11 +57,11 @@ def _assert_format_variants(channel: Path) -> None:
     # Canonical quant names retain underscores only inside their pointers.
     assert not any("q4_k_m" in b or "q8_0" in b for b in by_build), builds
     for b in (*gguf_q4km, *gguf_q80):
-        assert "llamacpp-engine 0.3.0 h3" in b["depends"], b
+        assert "llamacpp-engine 0.3.0 h4" in b["depends"], b
     assert gguf_q4km[0]["build_number"] == gguf_q80[0]["build_number"] + 100, builds
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
-        assert "mlx-engine 0.20.0 h2" in mlx[0]["depends"], mlx
+        assert "mlx-engine 0.20.0 h3" in mlx[0]["depends"], mlx
         assert mlx[0]["build_number"] >= 1000, mlx
         assert gguf_q4km[0]["build_number"] < 1000, gguf_q4km
     else:
@@ -431,11 +431,11 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        expected_gguf_number = 107 if _host_subdir() == "osx-arm64" else 1107
+        expected_gguf_number = 108 if _host_subdir() == "osx-arm64" else 1108
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
-        assert "llamacpp-engine 0.3.0 h3" in record["depends"]
+        assert "llamacpp-engine 0.3.0 h4" in record["depends"]
         files = record["files"]
         pointers = [path for path in files if path.endswith("/conda-model.json")]
         assert pointers == ["share/conda-model/qwen2.5-0.5b/conda-model.json"]
@@ -451,14 +451,14 @@ def main(argv: list[str] | None = None) -> int:
         assert len(app_records) == 1, app_records
         app_record = json.loads(app_records[0].read_text(encoding="utf-8"))
         assert app_record["version"] == "2.1.0"
-        assert app_record["build_number"] == 4
-        assert "conda-model-runtime 0.1.0 py_3" in app_record["depends"]
+        assert app_record["build_number"] == 5
+        assert "conda-model-runtime 0.1.0 py_4" in app_record["depends"]
         assert "qwen2.5-0.5b 1.0.0 gguf_q4km_*" in app_record["depends"]
 
         for package, expected_build_number in (
-            ("conda-model-runtime", 3),
-            ("conda-model-plugin", 3),
-            ("llamacpp-engine", 3),
+            ("conda-model-runtime", 4),
+            ("conda-model-plugin", 4),
+            ("llamacpp-engine", 4),
         ):
             package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))
             assert len(package_records) == 1, package_records
@@ -467,9 +467,9 @@ def main(argv: list[str] | None = None) -> int:
                 package_record
             )
             if package == "conda-model-plugin":
-                assert "conda-model-runtime 0.1.0 py_3" in package_record["depends"]
+                assert "conda-model-runtime 0.1.0 py_4" in package_record["depends"]
             if package == "llamacpp-engine":
-                assert "conda-model-runtime 0.1.0 py_3" in package_record["depends"]
+                assert "conda-model-runtime 0.1.0 py_4" in package_record["depends"]
             if package == "conda-model-runtime":
                 command_files = {
                     PurePosixPath(path.replace("\\", "/")).name
@@ -509,7 +509,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
             )
             assert len(weight_records) == 1, weight_records
             weight_record = json.loads(weight_records[0].read_text(encoding="utf-8"))
-            assert weight_record["build_number"] == 2
+            assert weight_record["build_number"] == 3
             assert "qwen2.5-0.5b 1.0.0 gguf_q4km_74a4da8_*" in weight_record["depends"]
             relative_model = model.relative_to(prefix).as_posix()
             assert relative_model in {
@@ -570,6 +570,45 @@ assert pointer["files"][0]["size_bytes"] == 491400032
         _in_prefix(conda, prefix, "cm", "--help")
         _in_prefix(conda, prefix, "doc-summarizer", "--help")
         _python_in_prefix(prefix, "-m", "conda", "model", "--help")
+        installed_records = {
+            path.name for path in (prefix / "conda-meta").glob("*.json")
+        }
+        interpreter = prefix / ("python.exe" if os.name == "nt" else "bin/python")
+        dry_run = subprocess.run(
+            [
+                str(interpreter),
+                "-m",
+                "conda",
+                "model",
+                "install",
+                "gemma-2-2b",
+                "--prefix",
+                str(prefix),
+                "--dry-run",
+                "--json",
+                "--offline",
+                "--solver",
+                args.solver,
+                "--override-channels",
+                "-c",
+                channel.as_uri(),
+                "-c",
+                DEFAULTS,
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        plan = json.loads(dry_run.stdout)
+        assert plan["success"] is True, plan
+        assert any(
+            record["name"] == "gemma-2-2b" for record in plan["actions"]["LINK"]
+        ), plan
+        assert installed_records == {
+            path.name for path in (prefix / "conda-meta").glob("*.json")
+        }
+        assert not (prefix / "share/conda-model/gemma-2-2b").exists()
         _python_in_prefix(
             prefix,
             "-m",

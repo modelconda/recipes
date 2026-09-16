@@ -17,7 +17,9 @@ BASE_RECIPES = (
     "conda-model-plugin",
     "llamacpp-engine",
     "mlx-engine",
+    "model-format",
     "qwen2.5-0.5b",
+    "gemma-2-2b",
     "doc-summarizer",
 )
 MODEL_WEIGHTS_RECIPE = "qwen2.5-0.5b-weights"

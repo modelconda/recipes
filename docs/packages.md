@@ -4,7 +4,7 @@ The supported package set is described in [package-authoring.md](package-authori
 plugin, llama.cpp engine, Qwen 0.5B Q4 pointer, and `doc-summarizer`. Those remain the default
 artifacts for package tests and future releases.
 
-The optional `qwen2.5-0.5b-gguf-weights` recipe packages the canonical GGUF only for the fully
+The optional `qwen2.5-0.5b-weights` recipe packages the canonical GGUF only for the fully
 offline standalone POC. Normal channel builds and the catalog below remain pointer-based.
 
 The larger catalog below records the original teaching channel built by `scripts/build_channel.py`.
@@ -49,7 +49,7 @@ floor (blank = fits anywhere).
 
 | Package | Family | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|
-| `qwen2.5-0.5b-gguf` | Qwen | — | all | The canonical thin-pointer package uses Q4_K_M. Q8_0 remains a legacy teaching variant. |
+| `qwen2.5-0.5b` | Qwen | — | all | The canonical thin-pointer package uses Q4_K_M. Q8_0 remains a legacy teaching variant. |
 | `gemma-2-2b-gguf` | Google | 4 GB | all | A second vendor, runnable. |
 | `phi-3.5-mini-gguf` | Microsoft | 4 GB | all | A third vendor, runnable. |
 | `mistral-7b-gguf` | Mistral | 8 GB | all | A fourth vendor. |
@@ -83,7 +83,7 @@ The case Ollama structurally can't serve: a distributable tool that **depends on
 >
 > `notes-qa` is the strongest form of the thesis. One `conda install notes-qa` resolves a **whole
 > RAG stack in a single solve**: an embedding model (`bge-small-en-gguf`), a chat model
-> (`qwen2.5-0.5b-gguf`), one engine that serves both (`llama.cpp`), a vector store (`faiss-cpu`),
+> (`qwen2.5-0.5b`), one engine that serves both (`llama.cpp`), a vector store (`faiss-cpu`),
 > and a PDF parser (`pypdf`) — every layer an ordinary conda edge. It ships a real `notes-qa`
 > command that **works live**:
 >
@@ -101,8 +101,8 @@ The case Ollama structurally can't serve: a distributable tool that **depends on
 
 | Package | Depends on | Platforms | Demonstrates |
 |---|---|---|---|
-| `notes-qa` | `bge-small-en-gguf` + `qwen2.5-0.5b-gguf` + `llamacpp-engine` + `faiss-cpu` + `pypdf` | `linux-64`, `linux-aarch64`, `osx-arm64` | Multi-model RAG in one solve, live; PDF ingestion; honest `win-64`/`osx-64` refusal (no faiss-cpu there). |
-| `doc-summarizer` | `qwen2.5-0.5b-gguf` → `llamacpp-engine` | all | The canonical minimal application: install it, then run `doc-summarizer "text"`. |
+| `notes-qa` | `bge-small-en-gguf` + `qwen2.5-0.5b` + `llamacpp-engine` + `faiss-cpu` + `pypdf` | `linux-64`, `linux-aarch64`, `osx-arm64` | Multi-model RAG in one solve, live; PDF ingestion; honest `win-64`/`osx-64` refusal (no faiss-cpu there). |
+| `doc-summarizer` | `qwen2.5-0.5b` → `llamacpp-engine` | all | The canonical minimal application: install it, then run `doc-summarizer "text"`. |
 | `report-writer` | `gemma-2-27b-gguf` (floor 32 GB) + `llamacpp-engine` | all | Transitive VRAM refusal — install is refused for a 2nd-order dependency the user never named. |
 
 ## Infrastructure

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,10 +15,10 @@ BASE_RECIPES = (
     "conda-model-runtime",
     "conda-model-plugin",
     "llamacpp-engine",
-    "qwen2.5-0.5b-gguf",
+    "qwen2.5-0.5b",
     "doc-summarizer",
 )
-MODEL_WEIGHTS_RECIPE = "qwen2.5-0.5b-gguf-weights"
+MODEL_WEIGHTS_RECIPE = "qwen2.5-0.5b-weights"
 
 
 def _run(command: list[str]) -> None:
@@ -32,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         help="build the optional package-owned Qwen GGUF",
     )
     args = parser.parse_args(argv)
+    _run([sys.executable, str(ROOT / "scripts" / "test_recipe_metadata.py")])
     recipes = list(BASE_RECIPES)
     if args.include_model_weights:
         recipes.insert(recipes.index("doc-summarizer"), MODEL_WEIGHTS_RECIPE)

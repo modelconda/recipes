@@ -176,6 +176,8 @@ jobs:
 
   mlx-e2e:
     name: MLX inference (osx-arm64)
+    permissions:
+      contents: read
     runs-on: macos-15
     timeout-minutes: 45
     steps:

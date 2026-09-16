@@ -14,14 +14,25 @@ a thin package with one pointer and no weight files. The application is a `noarc
 that depends on the model and calls the existing runtime command code.
 
 `qwen2.5-0.5b-weights` is an optional sixth recipe for the fully offline standalone POC. It is
-not part of the normal channel build. The package owns only the pinned GGUF and depends exactly on
-the canonical pointer build.
+not part of the normal channel build. The package owns only the pinned GGUF and depends on
+the matching pointer content. Compatible packaging rebuilds may share that content.
 
 The canonical artifacts use build numbers and build strings above the legacy hand-built packages.
 Their dependency floors keep a new plugin, engine, or model from retaining an old runtime beneath it.
 These artifacts are for local integration until
 [#7](https://github.com/modelconda/recipes/issues/7) adds and bundles the repository's
 project license. Do not publish the runtime, plugin, or engine before that release prerequisite lands.
+
+## Package identities and existing environments
+
+Model build strings use `{format}_{quant}_{content-token}_{build-number}`. The format and quant
+prefixes support MatchSpec selection. The content token identifies the first declared file, not the
+complete package. Increment the build number whenever package files or dependencies change, even
+when model weights stay the same. Update exact dependent pins and standalone manifests together.
+
+The renamed model and weight packages cannot coexist with their old `-gguf` package names because
+both generations install the same paths. Recreate environments made with the old POC package names.
+There are no compatibility packages for this unpublished prototype.
 
 ## Build and test the local channel
 

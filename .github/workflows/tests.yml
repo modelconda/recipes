@@ -11,6 +11,7 @@ on:
       - "runtime/**"
       - "scripts/build_recipes.py"
       - "scripts/test_recipes.py"
+      - "scripts/test_recipe_metadata.py"
       - "scripts/test_standalone.py"
       - "standalone/**"
       - "tests/**"
@@ -28,6 +29,7 @@ on:
       - "runtime/**"
       - "scripts/build_recipes.py"
       - "scripts/test_recipes.py"
+      - "scripts/test_recipe_metadata.py"
       - "scripts/test_standalone.py"
       - "standalone/**"
       - "tests/**"
@@ -74,7 +76,7 @@ jobs:
           environments: package
       - name: Build channel
         run: pixi run --locked --environment package build-channel
-      - name: Test on Python 3.10
-        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10
-      - name: Test on Python 3.14
-        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14
+      - name: Test on Python 3.10 with classic
+        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10 --solver classic
+      - name: Test on Python 3.14 with libmamba
+        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14 --solver libmamba

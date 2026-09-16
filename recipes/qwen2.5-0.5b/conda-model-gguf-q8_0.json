@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "model_id": "qwen2.5-0.5b",
+  "format": "gguf",
+  "quant": "q8_0",
+  "engine": "llamacpp-engine",
+  "task": "text-generation",
+  "license": "Apache-2.0",
+  "source_revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+  "weights_subpath": "qwen2.5-0.5b-instruct-q8_0.gguf",
+  "files": [
+    {
+      "filename": "qwen2.5-0.5b-instruct-q8_0.gguf",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q8_0.gguf",
+      "source_sha256": "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e",
+      "size_bytes": 675710816
+    }
+  ]
+}

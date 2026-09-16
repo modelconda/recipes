@@ -404,6 +404,11 @@ def main(argv: list[str] | None = None) -> int:
         env = os.environ.copy()
         env["CONDA_MODEL_NO_PREFETCH"] = "1"
         env["CONDA_MODEL_CACHE"] = str(Path(temporary) / "model-cache")
+        # The installed conda needs the creator's cached repodata for --offline.
+        info = subprocess.run(
+            [conda, "info", "--json"], check=True, capture_output=True, text=True
+        )
+        env["CONDA_PKGS_DIRS"] = ",".join(json.loads(info.stdout)["pkgs_dirs"])
         packages = ["conda-model-plugin", "doc-summarizer"]
         if args.include_model_weights:
             packages.append("qwen2.5-0.5b-weights")
@@ -598,8 +603,9 @@ assert pointer["files"][0]["size_bytes"] == 491400032
             env=env,
             capture_output=True,
             text=True,
-            check=True,
+            check=False,
         )
+        assert dry_run.returncode == 0, (dry_run.stdout, dry_run.stderr)
         plan = json.loads(dry_run.stdout)
         assert plan["success"] is True, plan
         assert any(

@@ -45,9 +45,7 @@ def _channel_model_builds(
 
 
 def _assert_format_variants(channel: Path) -> None:
-    """The bare qwen2.5-0.5b publishes a gguf build everywhere and an mlx build only on osx-arm64;
-    each carries the format-appropriate engine in its depends (see the {format}_{quant}_{hash}
-    build-string schema)."""
+    """Check each published format, its engine dependency, and its platform preference."""
     subdir = _host_subdir()
     builds = _channel_model_builds(channel, subdir)
     gguf = [b for b in builds if b["build"].startswith("gguf_q4km_")]
@@ -57,8 +55,76 @@ def _assert_format_variants(channel: Path) -> None:
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
         assert any("mlx-engine 0.20.0 h2" in b["depends"] for b in mlx), mlx
+        assert mlx[0]["build_number"] >= 1000, mlx
+        assert gguf[0]["build_number"] < 1000, gguf
     else:
         assert not mlx, builds
+        assert gguf[0]["build_number"] >= 1000, gguf
+
+
+def _dry_run_link_records(
+    conda: str,
+    channel: Path,
+    *specs: str,
+    python: str = "3.13",
+    solver: str = "libmamba",
+    env: dict[str, str] | None = None,
+) -> dict[str, dict]:
+    """Return planned package records for a new environment without installing."""
+    with tempfile.TemporaryDirectory(prefix="conda-model-solve-") as temporary:
+        result = subprocess.run(
+            [
+                conda,
+                "create",
+                "--dry-run",
+                "--json",
+                "--solver",
+                solver,
+                "--prefix",
+                str(Path(temporary) / "env"),
+                "--override-channels",
+                "-c",
+                channel.as_uri(),
+                "-c",
+                DEFAULTS,
+                f"python={python}",
+                *specs,
+            ],
+            cwd=ROOT,
+            env={**os.environ, **(env or {})},
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    plan = json.loads(result.stdout)
+    link = plan.get("actions", {}).get("LINK", [])
+    return {record["name"]: record for record in link}
+
+
+def _assert_platform_default(
+    conda: str,
+    channel: Path,
+    *,
+    python: str = "3.13",
+    solver: str = "libmamba",
+) -> None:
+    """Check the native format preference and explicit GGUF selection."""
+    subdir = _host_subdir()
+    default = _dry_run_link_records(
+        conda, channel, "qwen2.5-0.5b", python=python, solver=solver
+    )["qwen2.5-0.5b"]
+    build = default.get("build_string") or default.get("build", "")
+    if subdir == "osx-arm64":
+        assert build.startswith("mlx_4bit_"), default
+        assert default["build_number"] >= 1000, default
+        override = _dry_run_link_records(
+            conda, channel, "qwen2.5-0.5b[build=gguf_*]", python=python, solver=solver
+        )["qwen2.5-0.5b"]
+        override_build = override.get("build_string") or override.get("build", "")
+        assert override_build.startswith("gguf_q4km_"), override
+    else:
+        assert build.startswith("gguf_q4km_"), default
+        assert default["build_number"] >= 1000, default
 
 
 def _run(command: list[str], env: dict[str, str] | None = None) -> None:
@@ -115,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         raise RuntimeError("conda is required to test recipes")
 
     _assert_format_variants(channel)
+    _assert_platform_default(conda, channel, python=args.python, solver=args.solver)
 
     with tempfile.TemporaryDirectory(prefix="conda-model-recipes-") as temporary:
         prefix = Path(temporary) / "env"
@@ -144,14 +211,12 @@ def main(argv: list[str] | None = None) -> int:
             env,
         )
 
-        # The bare model package name is `qwen2.5-0.5b`; the `-[0-9]` guard excludes the
-        # `qwen2.5-0.5b-weights` record (whose next char is a letter).
+        # Exclude the separately packaged weights record.
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        assert record["build_number"] == 6
-        # Selection globs use the stable format and quant prefix. The pointer keeps
-        # the canonical quant value, while the build token strips underscores.
+        expected_gguf_number = 6 if _host_subdir() == "osx-arm64" else 1006
+        assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
         assert "llamacpp-engine 0.3.0 h3" in record["depends"]

@@ -462,7 +462,7 @@ def main(argv: list[str] | None = None) -> int:
 
         for package, expected_build_number in (
             ("conda-model-runtime", 4),
-            ("conda-model-plugin", 4),
+            ("conda-model-plugin", 5),
             ("llamacpp-engine", 4),
         ):
             package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))
@@ -587,6 +587,10 @@ assert pointer["files"][0]["size_bytes"] == 491400032
                 "model",
                 "install",
                 "gemma-2-2b",
+                "--format",
+                "GGUF",
+                "--engine",
+                "llamacpp",
                 "--prefix",
                 str(prefix),
                 "--dry-run",

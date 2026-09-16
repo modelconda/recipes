@@ -11,7 +11,7 @@ from conda_model_runtime.ensure import load_pointer
 
 recipe_dir = Path(os.environ["RECIPE_DIR"])
 pointer = load_pointer(
-    str(recipe_dir.parent / "qwen2.5-0.5b-gguf" / "conda-model.json")
+    str(recipe_dir.parent / "qwen2.5-0.5b" / "conda-model.json")
 )
 assert len(pointer["files"]) == 1
 model_file = pointer["files"][0]

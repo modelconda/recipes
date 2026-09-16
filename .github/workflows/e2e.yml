@@ -17,7 +17,7 @@
 #   Windows x86  windows-latest       -> win-64
 #   macOS ARM    macos-latest         -> osx-arm64
 # Windows-ARM is DELIBERATELY absent: `pkgs/main` ships no win-arm64 `llama.cpp`, so `conda install
-# qwen2.5-0.5b-gguf` is structurally unsatisfiable there -- a genuine platform gap (same class as
+# qwen2.5-0.5b` is structurally unsatisfiable there -- a genuine platform gap (same class as
 # MLX-off-Apple-Silicon), not a CI shortcut.
 
 name: e2e
@@ -109,7 +109,7 @@ jobs:
 
       - name: Create working env + install the application
         run: |
-          # One solve pulls doc-summarizer -> qwen2.5-0.5b-gguf -> llamacpp-engine -> real llama.cpp
+          # One solve pulls doc-summarizer -> qwen2.5-0.5b -> llamacpp-engine -> real llama.cpp
           # plus conda-model-runtime. There is no weight download here because
           # CONDA_MODEL_NO_PREFETCH skips the optional pre-warm.
           conda create -n ml -y python=3.13
@@ -122,7 +122,7 @@ jobs:
           # Content-addressed by sha256, so keying on the canonical pointer is exact: a pin change
           # misses + re-downloads, an unchanged pointer hits and the fetch below is a no-op.
           path: ${{ github.workspace }}/conda-model-cache
-          key: weights-qwen2.5-0.5b-${{ runner.os }}-${{ hashFiles('recipes/qwen2.5-0.5b-gguf/conda-model.json') }}
+          key: weights-qwen2.5-0.5b-${{ runner.os }}-${{ hashFiles('recipes/qwen2.5-0.5b/conda-model.json') }}
 
       - name: Claim the restored cache as conda-model-owned
         run: |
@@ -150,8 +150,8 @@ jobs:
         timeout-minutes: 10  # dispatch._run_llamacpp sets no subprocess timeout; cap at the step level
         run: |
           # Generated text goes to STDOUT; load banners/timing go to stderr -- so capture stdout and
-          # assert it is non-empty. Run by the MODEL ID (qwen2.5-0.5b); the package name would hit the
-          # "did you mean 'qwen2.5-0.5b'?" miss and exit 1.
+          # assert it is non-empty. Model id == package name == qwen2.5-0.5b now (the bare model), so
+          # `conda model run` and `conda install` name the same thing.
           out=$(conda model run -n ml qwen2.5-0.5b "In one sentence, what is conda?")
           echo "----- model output -----"
           echo "$out"

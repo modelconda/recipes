@@ -57,11 +57,11 @@ def _assert_format_variants(channel: Path) -> None:
     # Canonical quant names retain underscores only inside their pointers.
     assert not any("q4_k_m" in b or "q8_0" in b for b in by_build), builds
     for b in (*gguf_q4km, *gguf_q80):
-        assert "llamacpp-engine 0.3.0 h3" in b["depends"], b
+        assert "llamacpp-engine 0.3.0 h5" in b["depends"], b
     assert gguf_q4km[0]["build_number"] == gguf_q80[0]["build_number"] + 100, builds
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
-        assert "mlx-engine 0.20.0 h2" in mlx[0]["depends"], mlx
+        assert "mlx-engine 0.20.0 h4" in mlx[0]["depends"], mlx
         assert mlx[0]["build_number"] >= 1000, mlx
         assert gguf_q4km[0]["build_number"] < 1000, gguf_q4km
     else:
@@ -242,10 +242,12 @@ def _assert_installed_format_mutex(
             "-c",
             DEFAULTS,
         ]
-        _run(
-            [conda, "create", "--yes", *options, f"python={python}", "qwen2.5-0.5b"],
-            env,
-        )
+        specs = [f"python={python}", "qwen2.5-0.5b"]
+        if _host_subdir() == "osx-arm64" and solver == "classic":
+            # Equalize feature cost so this transaction starts with MLX and proves
+            # that installing the GGUF-only model changes the existing format.
+            specs.append("blas[build=openblas]")
+        _run([conda, "create", "--yes", *options, *specs], env)
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         qwen = json.loads(records[0].read_text(encoding="utf-8"))
@@ -306,8 +308,27 @@ def _assert_platform_default(
     )["qwen2.5-0.5b"]
     build = default.get("build_string") or default.get("build", "")
     if subdir == "osx-arm64":
-        assert build.startswith("mlx_4bit_"), default
-        assert default["build_number"] >= 1000, default
+        assert build.startswith(("mlx_4bit_", "gguf_q4km_")), default
+        preferred = default
+        if solver == "classic":
+            # Classic minimizes tracked features before comparing build numbers.
+            # Give both formats the same BLAS feature to check the MLX preference.
+            preferred = _dry_run_link_records(
+                conda,
+                channel,
+                "qwen2.5-0.5b",
+                "blas[build=openblas]",
+                python=python,
+                solver=solver,
+            )["qwen2.5-0.5b"]
+        preferred_build = preferred.get("build_string") or preferred.get("build", "")
+        assert preferred_build.startswith("mlx_4bit_"), preferred
+        assert preferred["build_number"] >= 1000, preferred
+        mlx = _dry_run_link_records(
+            conda, channel, "qwen2.5-0.5b[build=mlx_*]", python=python, solver=solver
+        )["qwen2.5-0.5b"]
+        mlx_build = mlx.get("build_string") or mlx.get("build", "")
+        assert mlx_build.startswith("mlx_4bit_"), mlx
         override = _dry_run_link_records(
             conda, channel, "qwen2.5-0.5b[build=gguf_*]", python=python, solver=solver
         )["qwen2.5-0.5b"]
@@ -404,6 +425,11 @@ def main(argv: list[str] | None = None) -> int:
         env = os.environ.copy()
         env["CONDA_MODEL_NO_PREFETCH"] = "1"
         env["CONDA_MODEL_CACHE"] = str(Path(temporary) / "model-cache")
+        # The installed conda needs the creator's cached repodata for --offline.
+        info = subprocess.run(
+            [conda, "info", "--json"], check=True, capture_output=True, text=True
+        )
+        env["CONDA_PKGS_DIRS"] = ",".join(json.loads(info.stdout)["pkgs_dirs"])
         packages = ["conda-model-plugin", "doc-summarizer"]
         if args.include_model_weights:
             packages.append("qwen2.5-0.5b-weights")
@@ -431,11 +457,11 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        expected_gguf_number = 107 if _host_subdir() == "osx-arm64" else 1107
+        expected_gguf_number = 110 if _host_subdir() == "osx-arm64" else 1110
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
-        assert "llamacpp-engine 0.3.0 h3" in record["depends"]
+        assert "llamacpp-engine 0.3.0 h5" in record["depends"]
         files = record["files"]
         pointers = [path for path in files if path.endswith("/conda-model.json")]
         assert pointers == ["share/conda-model/qwen2.5-0.5b/conda-model.json"]
@@ -451,14 +477,14 @@ def main(argv: list[str] | None = None) -> int:
         assert len(app_records) == 1, app_records
         app_record = json.loads(app_records[0].read_text(encoding="utf-8"))
         assert app_record["version"] == "2.1.0"
-        assert app_record["build_number"] == 4
-        assert "conda-model-runtime 0.1.0 py_3" in app_record["depends"]
+        assert app_record["build_number"] == 6
+        assert "conda-model-runtime 0.1.0 py_5" in app_record["depends"]
         assert "qwen2.5-0.5b 1.0.0 gguf_q4km_*" in app_record["depends"]
 
         for package, expected_build_number in (
-            ("conda-model-runtime", 3),
-            ("conda-model-plugin", 3),
-            ("llamacpp-engine", 3),
+            ("conda-model-runtime", 5),
+            ("conda-model-plugin", 7),
+            ("llamacpp-engine", 5),
         ):
             package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))
             assert len(package_records) == 1, package_records
@@ -467,9 +493,9 @@ def main(argv: list[str] | None = None) -> int:
                 package_record
             )
             if package == "conda-model-plugin":
-                assert "conda-model-runtime 0.1.0 py_3" in package_record["depends"]
+                assert "conda-model-runtime 0.1.0 py_5" in package_record["depends"]
             if package == "llamacpp-engine":
-                assert "conda-model-runtime 0.1.0 py_3" in package_record["depends"]
+                assert "conda-model-runtime 0.1.0 py_5" in package_record["depends"]
             if package == "conda-model-runtime":
                 command_files = {
                     PurePosixPath(path.replace("\\", "/")).name
@@ -481,6 +507,11 @@ def main(argv: list[str] | None = None) -> int:
                     "conda-model.exe",
                     "conda-model-script.py",
                 }
+
+        llama_records = list((prefix / "conda-meta").glob("llama.cpp-*.json"))
+        assert len(llama_records) == 1, llama_records
+        llama_record = json.loads(llama_records[0].read_text(encoding="utf-8"))
+        assert llama_record["version"] == "0.3.0.10760", llama_record
 
         command_dir = prefix / ("Scripts" if os.name == "nt" else "bin")
         cm = command_dir / ("cm.exe" if os.name == "nt" else "cm")
@@ -509,7 +540,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
             )
             assert len(weight_records) == 1, weight_records
             weight_record = json.loads(weight_records[0].read_text(encoding="utf-8"))
-            assert weight_record["build_number"] == 2
+            assert weight_record["build_number"] == 4
             assert "qwen2.5-0.5b 1.0.0 gguf_q4km_74a4da8_*" in weight_record["depends"]
             relative_model = model.relative_to(prefix).as_posix()
             assert relative_model in {
@@ -570,6 +601,50 @@ assert pointer["files"][0]["size_bytes"] == 491400032
         _in_prefix(conda, prefix, "cm", "--help")
         _in_prefix(conda, prefix, "doc-summarizer", "--help")
         _python_in_prefix(prefix, "-m", "conda", "model", "--help")
+        installed_records = {
+            path.name for path in (prefix / "conda-meta").glob("*.json")
+        }
+        interpreter = prefix / ("python.exe" if os.name == "nt" else "bin/python")
+        dry_run = subprocess.run(
+            [
+                str(interpreter),
+                "-m",
+                "conda",
+                "model",
+                "install",
+                "gemma-2-2b",
+                "--format",
+                "GGUF",
+                "--engine",
+                "llamacpp",
+                "--prefix",
+                str(prefix),
+                "--dry-run",
+                "--json",
+                "--offline",
+                "--solver",
+                args.solver,
+                "--override-channels",
+                "-c",
+                channel.as_uri(),
+                "-c",
+                DEFAULTS,
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert dry_run.returncode == 0, (dry_run.stdout, dry_run.stderr)
+        plan = json.loads(dry_run.stdout)
+        assert plan["success"] is True, plan
+        assert any(
+            record["name"] == "gemma-2-2b" for record in plan["actions"]["LINK"]
+        ), plan
+        assert installed_records == {
+            path.name for path in (prefix / "conda-meta").glob("*.json")
+        }
+        assert not (prefix / "share/conda-model/gemma-2-2b").exists()
         _python_in_prefix(
             prefix,
             "-m",

@@ -113,7 +113,11 @@ def _assert_existing_update(current: list[PackageRecord]) -> None:
             ("llama.cpp", "0.0.10241"),
         )
     ]
-    records = [*current, *installed, *external]
+    current_llama = PackageRecord.from_objects(
+        next(record for record in external if record.name == "llama.cpp"),
+        version="0.3.0.10760",
+    )
+    records = [*current, *installed, *external, current_llama]
     result = Resolve({record: record for record in records}).install(
         [
             MatchSpec(name)
@@ -123,6 +127,9 @@ def _assert_existing_update(current: list[PackageRecord]) -> None:
     )
     for name, _, _, _ in previous:
         assert by_name[name] in result, f"update retained old {name}: {result}"
+    assert current_llama in result, (
+        f"update retained the old llama.cpp runtime: {result}"
+    )
 
 
 def main() -> int:

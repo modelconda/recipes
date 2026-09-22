@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "model_id": "gemma-2-27b",
+  "format": "gguf",
+  "quant": "q8_0",
+  "engine": "llamacpp-engine",
+  "task": "text-generation",
+  "license": "Gemma Terms of Use",
+  "source_revision": "a8874ad70a9d2ce99d6d41c25920b11bb330aecd",
+  "weights_subpath": "gemma-2-27b-it-Q8_0.gguf",
+  "files": [
+    {
+      "filename": "gemma-2-27b-it-Q8_0.gguf",
+      "source_url": "https://huggingface.co/bartowski/gemma-2-27b-it-GGUF/resolve/a8874ad70a9d2ce99d6d41c25920b11bb330aecd/gemma-2-27b-it-Q8_0.gguf",
+      "source_sha256": "b0806a98b90ee2a1244e049db62e48dd4016952d2aec7692a0a27cf74e7c6ff8",
+      "size_bytes": 28937387520
+    }
+  ]
+}

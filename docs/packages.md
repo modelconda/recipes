@@ -1,15 +1,17 @@
 # Package catalog
 
-The supported package set is described in [package-authoring.md](package-authoring.md): runtime,
-plugin, llama.cpp engine, Qwen 0.5B Q4 pointer, and `doc-summarizer`. Those remain the default
-artifacts for package tests and future releases.
+This catalog is the roster built by the **supported path** — `recipes/` + `scripts/build_recipes.py`
+(exercised by `.github/workflows/e2e.yml`). Every model is a **bare-named** package whose weight
+`format` and `quant` are conda-build **variants encoded in the build string** `{format}_{quant}_{hash}_{build_number}`
+and selected by MatchSpec (e.g. `qwen2.5-0.5b[build=gguf_q80_*]`). Each table carries a
+**Demonstrates** column naming the idea that package explores.
 
-The optional `qwen2.5-0.5b-weights` recipe packages the canonical GGUF only for the fully
-offline standalone POC. Normal channel builds and the catalog below remain pointer-based.
+The optional `qwen2.5-0.5b-weights` recipe packages the canonical GGUF only for the fully offline
+standalone POC. Normal channel builds and the catalog below are pointer-based.
 
-The larger catalog below records the original teaching channel built by `scripts/build_channel.py`.
-It remains useful research material, but those hand-assembled artifacts are not a supported packaging
-or release path. Each table carries a **Demonstrates** column naming the idea that package explored.
+> The older hand-assembled channel from `scripts/build_channel.py` (format-in-name packages like
+> `qwen2.5-7b-gguf`) is legacy research material, not a supported path; it is intentionally left
+> untouched. Names below are the **new bare-model shape**.
 
 The packages fall into four layers:
 
@@ -23,6 +25,10 @@ pointer. The optional offline POC weights package is the one explicit exception.
 components such as `llama.cpp`, `faiss-cpu`, `onnxruntime`, `vllm`, and `pypdf` remain ordinary
 `depends` edges resolved from `pkgs/main` at install time (see [AGENTS.md](../AGENTS.md)).
 
+`all` below means the four target subdirs the CI matrix builds and installs: `linux-64`,
+`linux-aarch64`, `win-64`, `osx-arm64`. (Windows-ARM is a genuine gap — `pkgs/main` ships no
+`win-arm64` `llama.cpp`.)
+
 ---
 
 ## Engines
@@ -34,45 +40,74 @@ and may select only a platform or accelerator build within the declared engine.
 | Package | Format → runtime | Hardware gate | Platforms | Demonstrates |
 |---|---|---|---|---|
 | `llamacpp-engine` | GGUF → `llama.cpp` | none (CPU/Metal/CUDA) | all | The baseline: one engine, every OS, no gate. |
-| `onnx-engine` | ONNX → `onnxruntime` | `__cuda` picks cuda vs cpu build | all | A hardware *axis* on the engine — capable boxes auto-select the accelerated build. |
-| `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon. |
-| `vllm-engine` | safetensors/GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64` (CUDA) | GPU-only solve and refusal path. NVIDIA execution is not currently verified. |
-| `whispercpp-engine` | ggml → `whisper.cpp` | none | all except `win-64` | Same honest gate as MLX — no upstream Windows build. |
+| `onnx-engine` | ONNX → `onnxruntime` | `__cuda` picks `h_cuda_*` vs `h_cpu_*` build | all | A hardware *axis* on the engine — the higher build number prefers CUDA when its runtime is compatible, otherwise CPU remains available. |
+| `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon (`mlx-lm` is `osx-arm64`-only on `pkgs/main`). |
+| `vllm-engine` | GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64`, Python 3.11/3.12 | Requires a CUDA build of vLLM from defaults. Other platforms and GPU-less hosts cannot install this engine. NVIDIA execution is not verified in this POC. |
+| `whispercpp-engine` | ggml → `whisper.cpp` | none | all | `whisper.cpp` is on `pkgs/main` for **every** target subdir, including `win-64` — no Windows gap here. |
 
 ## Models
 
 A model package is a pointer: `(format, engine, checksum-pinned weight reference)`. It pulls its
-engine as a dependency; the weights fetch and sha256-verify on first use. `VRAM` is the `__gpu_mem`
-floor (blank = fits anywhere).
+engine as a dependency; weights fetch and sha256-verify on first use. **VRAM** is the `__gpu_mem`
+floor (a `run_constrained` entry, blank = fits anywhere) — enforced only where `__gpu_mem` is
+reported (the plugin's gate), vacuous otherwise, so it never falsely refuses under pixi/mamba.
+
+Most text-gen models publish a **matrix**: two GGUF quants, an `mlx_4bit_*` build (osx-arm64 only),
+and, for selected models on `linux-64`, a `gptq_int4_*` build using CUDA vLLM. Its defaults
+runtime currently supports Python 3.11/3.12. NVIDIA execution remains unverified.
+**Build numbers prefer `gguf_q4km_*` for these text models on every subdir except `qwen2.5-0.5b` on
+Apple Silicon, which prefers MLX.** Other MLX/GPTQ builds are selected with explicit `[build=...]` globs. Every variant is a real, checksum-pinned
+pointer — models with no upstream MLX/GPTQ conversion (and the format-locked embedding/ASR/vision
+models below) stay single-format on purpose; that non-fungibility is the demo.
+
+Defaults are build-number preferences among candidates available to the solve. Classic minimizes
+tracked features first. MLX's NumPy dependency pulls in BLAS with the `nomkl` feature, so classic
+can prefer GGUF on Apple Silicon. The pinned llama.cpp 0.3.0.10760 is included in
+`current_repodata.json`. Full repodata does not override that preference. Use an explicit build glob
+when the format matters.
 
 **Runnable text generation** — live on CPU/Metal via `llama.cpp`:
 
-| Package | Family | VRAM | Platforms | Demonstrates |
-|---|---|---|---|---|
-| `qwen2.5-0.5b` | Qwen | — | all | Bare-named thin pointer with format/quant build variants. Publishes `gguf_q4km_*` and `gguf_q80_*` on all platforms plus `mlx_4bit_*` on osx-arm64. Q4_K_M is the GGUF default. Apple Silicon prefers MLX 4bit. Select with e.g. `qwen2.5-0.5b[build=gguf_q80_*]`. |
-| `gemma-2-2b-gguf` | Google | 4 GB | all | A second vendor, runnable. |
-| `phi-3.5-mini-gguf` | Microsoft | 4 GB | all | A third vendor, runnable. |
-| `mistral-7b-gguf` | Mistral | 8 GB | all | A fourth vendor. |
-| `qwen2.5-7b-gguf` | Qwen | 8 GB | all | A normal 7B; on a CUDA box the same install pulls llama.cpp's cuda build. |
-| `llama-3.1-8b-gguf` | Meta | 8 GB | all | The "runs on your laptop" mid-size centerpiece. |
+| Package | Family | Build variants | VRAM | Platforms | Demonstrates |
+|---|---|---|---|---|---|
+| `qwen2.5-0.5b` | Qwen | `gguf_q4km_*`, `gguf_q80_*`, `mlx_4bit_*` (default on osx-arm64), `gptq_int4_*` | — | all | The reference bare model: three formats + a format-scoped quant axis. The one model that **flips its default to mlx on Apple Silicon** (build-number tier). |
+| `gemma-2-2b` | Google | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 4 GB | all | A second vendor, runnable, with the standard gguf×2 + mlx matrix. |
+| `phi-3.5-mini` | Microsoft | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 4 GB | all | A third vendor. |
+| `mistral-7b` | Mistral | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 8 GB | all | A fourth vendor. |
+| `llama-3.1-8b` | Meta | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*`, `gptq_int4_*` | 8 GB gguf / 16 GB gptq | all | The mid-size centerpiece; also carries the vLLM/GPTQ refusal path. |
+| `ling-mini-2.0` | inclusionAI | `gguf_iq2xs_*` | 8 GB | all | Engine-version-floor hero: its `bailingmoe2` arch needs `llama.cpp >=0.0.6872`. Single-quant (no MLX/GPTQ conversion of this new MoE upstream). |
+| `qwen2.5-7b` | Qwen | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*`, `gptq_int4_*` | 8 GB gguf / 16 GB gptq | all | **Format collapse + refusal.** GGUF preferred (llama.cpp, every OS). `[build=gptq_*]` selects vLLM and **refuses off a CUDA box** (`vllm-engine` → `__cuda >=12`). |
 
 **Memory-gradient / refusal set** — full fetch metadata, but the demo is the *solve*, not the download:
 
-| Package | Family | VRAM | Platforms | Demonstrates |
-|---|---|---|---|---|
-| `gemma-2-27b-gguf` | Google | 32 GB | all | Refused on a typical laptop by the `__gpu_mem` floor. |
-| `llama-3.3-70b-gguf` | Meta | 48 GB | all | A higher floor — memory is the sole discriminator here. |
-
-**Second engine, non-text modalities, and the hero incompatibility:**
-
-| Package | Format / task | Engine | VRAM | Platforms | Demonstrates |
+| Package | Family | Build variants | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|---|
-| `qwen2.5-0.5b-mlx` | MLX / text | mlx | 4 GB | `osx-arm64` | A second engine, live, with its own quant axis (4bit / 8bit). |
-| `whisper-base-en-ggml` | ggml / speech-to-text | whispercpp | — | all except `win-64` | Non-text modality on identical machinery — input is an audio file. |
-| `qwen2-vl-2b-gguf` | GGUF / image-text-to-text | llamacpp | 4 GB | all | Vision on the *same* llama.cpp engine (its `llama-mtmd-cli` binary). |
-| `bge-small-en-gguf` | GGUF / embedding | llamacpp | — | all | The retrieval half of RAG — a pinned embedding model as a dependency (powers `notes-qa`). |
-| `phi-3-mini-onnx` | ONNX / text | onnx | 4 GB | all | Solve/gate-only — proves the second cross-platform engine resolves everywhere. |
-| `qwen2.5-7b-gptq` | GPTQ / text | vllm | 16 GB | `linux-64` (CUDA) | The stable *architectural* block: ggml can't load GPTQ, so llama.cpp is hard-excluded. The vLLM handoff is implemented but not verified on NVIDIA hardware. |
+| `gemma-2-27b` | Google | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 32 GB | all | Refused on a typical laptop by the `__gpu_mem` floor (powers `report-writer`). |
+| `llama-3.3-70b` | Meta | `gguf_q4km_*` (default), `gguf_q5ks_*`, `mlx_4bit_*` | 48 GB | all | A higher floor — memory is the sole discriminator. High quant is single-file **Q5_K_S** (Q8_0 is sharded upstream). |
+
+**Second engine, non-text modalities, and solve-only:**
+
+| Package | Format / task | Engine | Build variants | VRAM | Platforms | Demonstrates |
+|---|---|---|---|---|---|---|
+| `whisper-base-en` | ggml / speech-to-text | whispercpp | `ggml_f16_*` | — | all | Non-text modality on identical machinery — input is an audio file. Token is `ggml` (never `ggml-whisper`: build strings can't contain `-`). |
+| `qwen2-vl-2b` | GGUF / image-text-to-text | llamacpp | `gguf_q4km_*` | 4 GB | all | Vision on the *same* llama.cpp engine (its `llama-mtmd-cli` binary). |
+| `bge-small-en` | GGUF / embedding | llamacpp | `gguf_q4km_*` | — | all | The retrieval half of RAG — a pinned embedding model as a dependency (powers `notes-qa`). |
+| `phi-3-mini` | ONNX / text | onnx | `onnx_int4_*` | 4 GB | all | **Solve/gate-only** (empty `files[]`): it installs + resolves the ONNX engine everywhere and gates on hardware, but ships no run path (`onnxruntime-genai` is pip-only; see [AGENTS.md](../AGENTS.md)). |
+
+## The format mutex is opt-in
+
+`model-format` is an environment-wide weight-format mutex (one build per format:
+`gguf`/`mlx`/`gptq`/`onnx`/`ggml`; at most one installs per env). Models now `run_constrained` it —
+they do **not** require it. A bare install allows different-format models whose runtime dependencies
+are compatible, such as an MLX model and a GGUF model on the same Mac. The mutex applies
+only when `model-format` is **explicitly present** in the solve: named on the command line, forced
+(`model-format=*=gguf`), or pulled by a **governed-bundle app** that `depends` on it (as
+`doc-summarizer` does). Selecting a specific format is otherwise a per-model build glob
+(`qwen2.5-0.5b[build=gguf_*]`), not an env-wide switch.
+
+Current defaults builds of `whisper.cpp` conflict with `llama.cpp` and `libllama` because they
+vendor the same ggml files. Whisper and llama.cpp models therefore need separate environments,
+even without the format mutex.
 
 ## Consumer apps
 
@@ -82,10 +117,10 @@ The case Ollama structurally can't serve: a distributable tool that **depends on
 > ### ⭐ `notes-qa` — the multi-model RAG headline
 >
 > `notes-qa` is the strongest form of the thesis. One `conda install notes-qa` resolves a **whole
-> RAG stack in a single solve**: an embedding model (`bge-small-en-gguf`), a chat model
-> (`qwen2.5-0.5b`), one engine that serves both (`llama.cpp`), a vector store (`faiss-cpu`),
-> and a PDF parser (`pypdf`) — every layer an ordinary conda edge. It ships a real `notes-qa`
-> command that **works live**:
+> RAG stack in a single solve**: an embedding model (`bge-small-en`), a chat model
+> (`qwen2.5-0.5b`, pinned to its `gguf_q4km_*` build), one engine that serves both (`llama.cpp`),
+> a vector store (`faiss-cpu`), and a PDF parser (`pypdf`) — every layer an ordinary conda edge. It
+> ships a real `notes-qa` command that **works live**:
 >
 > ```console
 > $ notes-qa index ./my-notes/ report.pdf     # embed text + PDFs into a FAISS index
@@ -101,9 +136,9 @@ The case Ollama structurally can't serve: a distributable tool that **depends on
 
 | Package | Depends on | Platforms | Demonstrates |
 |---|---|---|---|
-| `notes-qa` | `bge-small-en-gguf` + `qwen2.5-0.5b` + `llamacpp-engine` + `faiss-cpu` + `pypdf` | `linux-64`, `linux-aarch64`, `osx-arm64` | Multi-model RAG in one solve, live; PDF ingestion; honest `win-64`/`osx-64` refusal (no faiss-cpu there). |
-| `doc-summarizer` | `qwen2.5-0.5b` → `llamacpp-engine` | all | The canonical minimal application: install it, then run `doc-summarizer "text"`. |
-| `report-writer` | `gemma-2-27b-gguf` (floor 32 GB) + `llamacpp-engine` | all | Transitive VRAM refusal — install is refused for a 2nd-order dependency the user never named. |
+| `notes-qa` | `bge-small-en` + `qwen2.5-0.5b[gguf_q4km_*]` + `llamacpp-engine` + `faiss-cpu` + `pypdf` | unix (`linux-64`, `linux-aarch64`, `osx-arm64`) | Multi-model RAG in one solve, live; PDF ingestion. Its dependency graph now resolves on `win-64` too (`faiss-cpu`/`pypdf` are there), but the launcher payload is POSIX-only in this POC. |
+| `doc-summarizer` | `qwen2.5-0.5b[gguf_q4km_*]` → `llamacpp-engine` (+ `model-format 1.0 gguf`) | all | The canonical minimal application, and the governed-bundle example that opts into the gguf mutex. |
+| `report-writer` | `gemma-2-27b[gguf_*]` (floor 32 GB) + `llamacpp-engine` | all | Transitive VRAM refusal — install is refused for a 2nd-order dependency the user never named. |
 
 ## Infrastructure
 
@@ -111,6 +146,7 @@ The case Ollama structurally can't serve: a distributable tool that **depends on
 |---|---|---|
 | `conda-model-runtime` | `noarch: python` | The manager-neutral fetch mechanism (`ensure_weights`) and `cm` CLI. Every engine depends on it, so it is the single revert seam for the forward-compat story. |
 | `conda-model-plugin` | `noarch: python` | Optional enhancement: adds the `__gpu_mem` VRAM gate and the `conda model run/search/serve/…` verbs. Not required — everything works on stock conda without it. |
+| `model-format` | `noarch: generic` | The opt-in weight-format mutex metapackage (see above). |
 
 ---
 

@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "model_id": "llama-3.3-70b",
+  "format": "gguf",
+  "quant": "q4_k_m",
+  "engine": "llamacpp-engine",
+  "task": "text-generation",
+  "license": "Llama 3.3 Community License",
+  "source_revision": "b6c5c9f176f3279204034e1d16d393105e95cb88",
+  "weights_subpath": "Llama-3.3-70B-Instruct-Q4_K_M.gguf",
+  "files": [
+    {
+      "filename": "Llama-3.3-70B-Instruct-Q4_K_M.gguf",
+      "source_url": "https://huggingface.co/bartowski/Llama-3.3-70B-Instruct-GGUF/resolve/b6c5c9f176f3279204034e1d16d393105e95cb88/Llama-3.3-70B-Instruct-Q4_K_M.gguf",
+      "source_sha256": "32df3baccb556f9840059b2528b2dee4d3d516b24afdfb9d0c56ff5f63e3a664",
+      "size_bytes": 42520398816
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "schema_version": 2,
+  "model_id": "llama-3.3-70b",
+  "format": "mlx",
+  "quant": "4bit",
+  "engine": "mlx-engine",
+  "task": "text-generation",
+  "license": "Llama 3.3 Community License",
+  "source_revision": "de2dfaf56839b7d0e834157d2401dee02726874d",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "config.json",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/config.json",
+      "source_sha256": "3027455f6ce315c983f1955f20d39617c839d417972252a29cdc89c57f6f1106",
+      "size_bytes": 1123
+    },
+    {
+      "filename": "model-00001-of-00008.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model-00001-of-00008.safetensors",
+      "source_sha256": "461b51eb0c4fa9053c61ff5deadbf279c188d2310cb7286f1b32e272a285de73",
+      "size_bytes": 5272167770
+    },
+    {
+      "filename": "model-00002-of-00008.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model-00002-of-00008.safetensors",
+      "source_sha256": "c459978d4249ae7f06ad8671c96c76e905603390e2ff0452f358e8517d271209",
+      "size_bytes": 5294649694
+    },
+    {
+      "filename": "model-00003-of-00008.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model-00003-of-00008.safetensors",
+      "source_sha256": "81e6d2342c9b5c67fb84d4f25aef1662a002c93441e6098d42dcb6ee53c8c7e7",
+      "size_bytes": 5294649717
+    },
+    {
+      "filename": "model-00004-of-00008.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model-00004-of-00008.safetensors",
+      "source_sha256": "aa51acddaba5e72932832bf41bd3f5deeae06695de89fbbe3a769e2f46bd8e75",
+      "size_bytes": 5294649733
+    },
+    {
+      "filename": "model-00005-of-00008.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model-00005-of-00008.safetensors",
+      "source_sha256": "c4d93817d2dc082a3fa0ef89c099a4c2e9620101876838ecf18ff795e41ebf00",
+      "size_bytes": 5294649717
+    },
+    {
+      "filename": "model-00006-of-00008.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model-00006-of-00008.safetensors",
+      "source_sha256": "cb4a7aeb63148ae9a0dff6b948809985199b5a3a6839be0e7f165146bf986add",
+      "size_bytes": 5294649733
+    },
+    {
+      "filename": "model-00007-of-00008.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model-00007-of-00008.safetensors",
+      "source_sha256": "e8dc0a788d02146246ac39b00ed8d929be3eccb5c7c981e785d617ed482bc346",
+      "size_bytes": 5294649739
+    },
+    {
+      "filename": "model-00008-of-00008.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model-00008-of-00008.safetensors",
+      "source_sha256": "56044b182a10d0a458f48402e45bb0136348f3f97574c82cf2a49dbbd51d5dcc",
+      "size_bytes": 2648501502
+    },
+    {
+      "filename": "model.safetensors.index.json",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/model.safetensors.index.json",
+      "source_sha256": "dc2f0759c76502dc77a74a06fc9c85a976d16ac12842cfad1d37776c377ea887",
+      "size_bytes": 158327
+    },
+    {
+      "filename": "special_tokens_map.json",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/special_tokens_map.json",
+      "source_sha256": "94e708c3f5e64acf85bbe5ad01467a1248faadb73e83b41793087ecced586e8f",
+      "size_bytes": 454
+    },
+    {
+      "filename": "tokenizer.json",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/tokenizer.json",
+      "source_sha256": "6b9e4e7fb171f92fd137b777cc2714bf87d11576700a1dcd7a399e7bbe39537b",
+      "size_bytes": 17209920
+    },
+    {
+      "filename": "tokenizer_config.json",
+      "source_url": "https://huggingface.co/mlx-community/Llama-3.3-70B-Instruct-4bit/resolve/de2dfaf56839b7d0e834157d2401dee02726874d/tokenizer_config.json",
+      "source_sha256": "5c756ad6048c884974a331963ae3c3e1624b548a11174dadda02a69041c87352",
+      "size_bytes": 55425
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "model_id": "qwen2.5-7b",
+  "format": "gptq",
+  "quant": "int4",
+  "engine": "vllm-engine",
+  "task": "text-generation",
+  "license": "Apache-2.0",
+  "source_revision": "e9c932ac1893a49ae0fc497ad6e1e86e2e39af20",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "model-00001-of-00002.safetensors",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/model-00001-of-00002.safetensors",
+      "source_sha256": "278698de6ca93314e68edf14f57fe14af9fb4255034f06d4eb8272671b4973d2",
+      "size_bytes": 3999234216
+    },
+    {
+      "filename": "model-00002-of-00002.safetensors",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/model-00002-of-00002.safetensors",
+      "source_sha256": "77b6cb5d6c191b97a8afa9a19092db693db41068241cf27c7c67cedb096e9664",
+      "size_bytes": 1576146928
+    },
+    {
+      "filename": "model.safetensors.index.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/model.safetensors.index.json",
+      "source_sha256": "a6ac80547c7291a7e64f14e299f75263d30383e0737a881517eb0083255aca7d",
+      "size_bytes": 75421
+    },
+    {
+      "filename": "config.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/config.json",
+      "source_sha256": "b369e58aa34e19e76ea67455c6386c60f220e5cf57068ebd0b6a6449b41853d5",
+      "size_bytes": 1262
+    },
+    {
+      "filename": "generation_config.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/generation_config.json",
+      "source_sha256": "fd01df57931815767cb12a9f0fe479a1ed9a5b2a4e7a203e751e54e5b01669dc",
+      "size_bytes": 243
+    },
+    {
+      "filename": "tokenizer.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/tokenizer.json",
+      "source_sha256": "22bfef58b74d2fa40f402ac0c8d638d9e54d12137da2e2c7e9f32a1e7534e42f",
+      "size_bytes": 7031645
+    },
+    {
+      "filename": "tokenizer_config.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/tokenizer_config.json",
+      "source_sha256": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
+      "size_bytes": 7305
+    },
+    {
+      "filename": "vocab.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/vocab.json",
+      "source_sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+      "size_bytes": 2776833
+    },
+    {
+      "filename": "merges.txt",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4/resolve/e9c932ac1893a49ae0fc497ad6e1e86e2e39af20/merges.txt",
+      "source_sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "size_bytes": 1671853
+    }
+  ]
+}

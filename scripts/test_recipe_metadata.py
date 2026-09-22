@@ -204,6 +204,7 @@ def main() -> int:
     print("PASS: installed packages update through the complete dependency chain")
 
     for record in models:
+        assert record.build == record.build.lower(), record.dist_str()
         assert record.build.endswith(f"_{record.build_number}"), record.dist_str()
     print("PASS: model artifact names include their build numbers")
 

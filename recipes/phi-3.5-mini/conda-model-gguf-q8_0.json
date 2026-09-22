@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "model_id": "phi-3.5-mini",
+  "format": "gguf",
+  "quant": "q8_0",
+  "engine": "llamacpp-engine",
+  "task": "text-generation",
+  "license": "MIT",
+  "source_revision": "6d70da17e749a471ccb62ade694486011a75cda3",
+  "weights_subpath": "Phi-3.5-mini-instruct-Q8_0.gguf",
+  "files": [
+    {
+      "filename": "Phi-3.5-mini-instruct-Q8_0.gguf",
+      "source_url": "https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/6d70da17e749a471ccb62ade694486011a75cda3/Phi-3.5-mini-instruct-Q8_0.gguf",
+      "source_sha256": "76fbf02f6fe92af57dbd818409bc8a0240026f1f3609bb405c3be94c973fb823",
+      "size_bytes": 4061222688
+    }
+  ]
+}

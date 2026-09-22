@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "model_id": "llama-3.1-8b",
+  "format": "gptq",
+  "quant": "int4",
+  "engine": "vllm-engine",
+  "task": "text-generation",
+  "license": "Llama 3.1 Community License",
+  "source_revision": "f184d2b18e2b7c257af79aa0bc53ef3ee505caa2",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "config.json",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/config.json",
+      "source_sha256": "1a2074d2e74cda84a9aa7baf2d78208fbecd3f57b9b987bde87c2df33d038d63",
+      "size_bytes": 1169
+    },
+    {
+      "filename": "generation_config.json",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/generation_config.json",
+      "source_sha256": "8c1b048a14a28895a3ea0e2adaec429f53ef0df35cc676ad95b77ae4a755490d",
+      "size_bytes": 184
+    },
+    {
+      "filename": "model-00001-of-00002.safetensors",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/model-00001-of-00002.safetensors",
+      "source_sha256": "5b28fc9d399562b4cb2ea3da3651d68b347782668e7f3f0db20dbf0a8cd02a19",
+      "size_bytes": 4971321368
+    },
+    {
+      "filename": "model-00002-of-00002.safetensors",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/model-00002-of-00002.safetensors",
+      "source_sha256": "ac6cc79867b25c1a2415e043aea7c33c5a0caffdee28c2e229d96b49e52cfb1d",
+      "size_bytes": 764398520
+    },
+    {
+      "filename": "model.safetensors.index.json",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/model.safetensors.index.json",
+      "source_sha256": "98544e7dd6c484fc47e54d7feb8d2b41146b639f1ba819befc075ab6ac7eb48c",
+      "size_bytes": 96180
+    },
+    {
+      "filename": "quantize_config.json",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/quantize_config.json",
+      "source_sha256": "e6cbf214eefd9ec13c292fff58ec53be84c1bf6c49ecff389517faaa0173cd33",
+      "size_bytes": 264
+    },
+    {
+      "filename": "special_tokens_map.json",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/special_tokens_map.json",
+      "source_sha256": "6f38c73729248f6c127296386e3cdde96e254636cc58b4169d3fd32328d9a8ec",
+      "size_bytes": 296
+    },
+    {
+      "filename": "tokenizer.json",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/tokenizer.json",
+      "source_sha256": "bbc1904d35169c542dffbe1f7589a5994ec7426d9e5b609d07bab876f32e97ab",
+      "size_bytes": 9084449
+    },
+    {
+      "filename": "tokenizer_config.json",
+      "source_url": "https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4/resolve/f184d2b18e2b7c257af79aa0bc53ef3ee505caa2/tokenizer_config.json",
+      "source_sha256": "177c7b61e616fecb84c17ce0591acb92c6c4d60e9ac5ababfb940ff23bbcd424",
+      "size_bytes": 55351
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "model_id": "mistral-7b",
+  "format": "gguf",
+  "quant": "q8_0",
+  "engine": "llamacpp-engine",
+  "task": "text-generation",
+  "license": "Apache-2.0",
+  "source_revision": "61fd4167fff3ab01ee1cfe0da183fa27a944db48",
+  "weights_subpath": "Mistral-7B-Instruct-v0.3-Q8_0.gguf",
+  "files": [
+    {
+      "filename": "Mistral-7B-Instruct-v0.3-Q8_0.gguf",
+      "source_url": "https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF/resolve/61fd4167fff3ab01ee1cfe0da183fa27a944db48/Mistral-7B-Instruct-v0.3-Q8_0.gguf",
+      "source_sha256": "404857e776114baada71a08ebd3bba79d721ec7fca99705e7e7b892ae8bc583f",
+      "size_bytes": 7702565088
+    }
+  ]
+}

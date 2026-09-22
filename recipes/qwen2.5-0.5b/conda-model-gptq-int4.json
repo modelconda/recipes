@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "model_id": "qwen2.5-0.5b",
+  "format": "gptq",
+  "quant": "int4",
+  "engine": "vllm-engine",
+  "task": "text-generation",
+  "license": "Apache-2.0",
+  "source_revision": "c34a4a91629f09f73a285f32dbd26106b033c654",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "config.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4/resolve/c34a4a91629f09f73a285f32dbd26106b033c654/config.json",
+      "source_sha256": "91e75496c27fe4281b892ef56467a7153b1e7c285651081466ff1e3c8fa431a5",
+      "size_bytes": 1258
+    },
+    {
+      "filename": "generation_config.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4/resolve/c34a4a91629f09f73a285f32dbd26106b033c654/generation_config.json",
+      "source_sha256": "6f2b7ca6221c9e6f064e3c19eac13678ece5cd9d26c7757fd826b486ef5e1212",
+      "size_bytes": 242
+    },
+    {
+      "filename": "merges.txt",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4/resolve/c34a4a91629f09f73a285f32dbd26106b033c654/merges.txt",
+      "source_sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "size_bytes": 1671853
+    },
+    {
+      "filename": "model.safetensors",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4/resolve/c34a4a91629f09f73a285f32dbd26106b033c654/model.safetensors",
+      "source_sha256": "44a35e86a46fe9735e3d8bc85a3c015a6d5d51dbf9917f907b18593dbe8bac3a",
+      "size_bytes": 459383592
+    },
+    {
+      "filename": "tokenizer.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4/resolve/c34a4a91629f09f73a285f32dbd26106b033c654/tokenizer.json",
+      "source_sha256": "22bfef58b74d2fa40f402ac0c8d638d9e54d12137da2e2c7e9f32a1e7534e42f",
+      "size_bytes": 7031645
+    },
+    {
+      "filename": "tokenizer_config.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4/resolve/c34a4a91629f09f73a285f32dbd26106b033c654/tokenizer_config.json",
+      "source_sha256": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
+      "size_bytes": 7305
+    },
+    {
+      "filename": "vocab.json",
+      "source_url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GPTQ-Int4/resolve/c34a4a91629f09f73a285f32dbd26106b033c654/vocab.json",
+      "source_sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+      "size_bytes": 2776833
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "model_id": "ling-mini-2.0",
+  "format": "gguf",
+  "quant": "IQ2_XS",
+  "engine": "llamacpp-engine",
+  "task": "text-generation",
+  "license": "MIT",
+  "source_revision": "8be84a0f472797118167aac86b56ca903561a73b",
+  "weights_subpath": "inclusionAI_Ling-mini-2.0-IQ2_XS.gguf",
+  "files": [
+    {
+      "filename": "inclusionAI_Ling-mini-2.0-IQ2_XS.gguf",
+      "source_url": "https://huggingface.co/bartowski/inclusionAI_Ling-mini-2.0-GGUF/resolve/8be84a0f472797118167aac86b56ca903561a73b/inclusionAI_Ling-mini-2.0-IQ2_XS.gguf",
+      "source_sha256": "6e13e540ad132398cfe639a02dda100b6434185dad72acb37524d660d3f0b242",
+      "size_bytes": 4656006336
+    }
+  ]
+}

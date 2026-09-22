@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "model_id": "llama-3.1-8b",
+  "format": "mlx",
+  "quant": "4bit",
+  "engine": "mlx-engine",
+  "task": "text-generation",
+  "license": "Llama 3.1 Community License",
+  "source_revision": "241a666dad6cb93c8ff213d39a7f34a36bf26db4",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "config.json",
+      "source_url": "https://huggingface.co/mlx-community/Meta-Llama-3.1-8B-Instruct-4bit/resolve/241a666dad6cb93c8ff213d39a7f34a36bf26db4/config.json",
+      "source_sha256": "e809729d4bc2d0fa9a920c91165dfbf79875821c1b357df2aaf51bff07df382e",
+      "size_bytes": 1017
+    },
+    {
+      "filename": "model.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Meta-Llama-3.1-8B-Instruct-4bit/resolve/241a666dad6cb93c8ff213d39a7f34a36bf26db4/model.safetensors",
+      "source_sha256": "08eff50fa4eb1fe499ead69eaeb4c5177ae82f218da0b55e0e31d7a989debb92",
+      "size_bytes": 4517488999
+    },
+    {
+      "filename": "model.safetensors.index.json",
+      "source_url": "https://huggingface.co/mlx-community/Meta-Llama-3.1-8B-Instruct-4bit/resolve/241a666dad6cb93c8ff213d39a7f34a36bf26db4/model.safetensors.index.json",
+      "source_sha256": "9a76e05055778bb04cacb7aff616b378da0e57c87a181c932037a943efba5997",
+      "size_bytes": 52381
+    },
+    {
+      "filename": "special_tokens_map.json",
+      "source_url": "https://huggingface.co/mlx-community/Meta-Llama-3.1-8B-Instruct-4bit/resolve/241a666dad6cb93c8ff213d39a7f34a36bf26db4/special_tokens_map.json",
+      "source_sha256": "6f38c73729248f6c127296386e3cdde96e254636cc58b4169d3fd32328d9a8ec",
+      "size_bytes": 296
+    },
+    {
+      "filename": "tokenizer.json",
+      "source_url": "https://huggingface.co/mlx-community/Meta-Llama-3.1-8B-Instruct-4bit/resolve/241a666dad6cb93c8ff213d39a7f34a36bf26db4/tokenizer.json",
+      "source_sha256": "bbc1904d35169c542dffbe1f7589a5994ec7426d9e5b609d07bab876f32e97ab",
+      "size_bytes": 9084449
+    },
+    {
+      "filename": "tokenizer_config.json",
+      "source_url": "https://huggingface.co/mlx-community/Meta-Llama-3.1-8B-Instruct-4bit/resolve/241a666dad6cb93c8ff213d39a7f34a36bf26db4/tokenizer_config.json",
+      "source_sha256": "0514fcf4017bff6ac7bba1cd68247b841060f3d942c2d428d929d5a932477085",
+      "size_bytes": 55350
+    }
+  ]
+}

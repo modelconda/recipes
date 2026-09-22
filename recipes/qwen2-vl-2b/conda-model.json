@@ -1,0 +1,25 @@
+{
+  "schema_version": 2,
+  "model_id": "qwen2-vl-2b",
+  "format": "gguf",
+  "quant": "q4_k_m",
+  "engine": "llamacpp-engine",
+  "task": "image-text-to-text",
+  "license": "Apache-2.0",
+  "source_revision": "bb307c036e8a1ed7b663bbd0c35b41c4c9294cfd",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "Qwen2-VL-2B-Instruct-Q4_K_M.gguf",
+      "source_url": "https://huggingface.co/ggml-org/Qwen2-VL-2B-Instruct-GGUF/resolve/bb307c036e8a1ed7b663bbd0c35b41c4c9294cfd/Qwen2-VL-2B-Instruct-Q4_K_M.gguf",
+      "source_sha256": "5745685d2e607a82a0696c1118e56a2a1ae0901da450fd9cd4f161c6b62867d7",
+      "size_bytes": 986046944
+    },
+    {
+      "filename": "mmproj-Qwen2-VL-2B-Instruct-f16.gguf",
+      "source_url": "https://huggingface.co/ggml-org/Qwen2-VL-2B-Instruct-GGUF/resolve/bb307c036e8a1ed7b663bbd0c35b41c4c9294cfd/mmproj-Qwen2-VL-2B-Instruct-f16.gguf",
+      "source_sha256": "ecb20cabcdd8dbc277de06bd6eb980aeb2adfaaba9f199a434e328d205675d03",
+      "size_bytes": 1331656160
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "model_id": "bge-small-en",
+  "format": "gguf",
+  "quant": "q4_k_m",
+  "engine": "llamacpp-engine",
+  "task": "embedding",
+  "license": "MIT",
+  "source_revision": "d32f8c040ea3b516330eeb75b72bcc2d3a780ab7",
+  "weights_subpath": "bge-small-en-v1.5-q4_k_m.gguf",
+  "files": [
+    {
+      "filename": "bge-small-en-v1.5-q4_k_m.gguf",
+      "source_url": "https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/d32f8c040ea3b516330eeb75b72bcc2d3a780ab7/bge-small-en-v1.5-q4_k_m.gguf",
+      "source_sha256": "363a0a4855dff6c653e06efe3209157debcf7f74e52d0d7c71e2747cd523043e",
+      "size_bytes": 24808576
+    }
+  ]
+}

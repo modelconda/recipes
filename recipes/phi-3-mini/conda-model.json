@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "model_id": "phi-3-mini",
+  "format": "onnx",
+  "quant": "int4",
+  "engine": "onnx-engine",
+  "task": "text-generation",
+  "license": "MIT",
+  "source_revision": "main",
+  "weights_subpath": "",
+  "files": []
+}

@@ -149,67 +149,65 @@ def _assert_format_mutex(
     conda: str,
     channel: Path,
     *,
-    python: str = "3.13",
-    solver: str = "libmamba",
+    python: str,
+    solver: str,
 ) -> None:
-    """Check that models agree on their format and reject conflicting explicit pins."""
-    subdir = _host_subdir()
-
-    # Case 1/2: bare defaults co-install and share ONE model-format build. On osx-arm64 qwen's
-    # default is mlx, but gemma is gguf-only, so the solver drops qwen from its mlx default to gguf
-    # to satisfy the single model-format package -- the mutex (agreement) beats the build-number
-    # default (preference).
+    """Allow mixed formats until a user explicitly installs the format mutex."""
+    apple = _host_subdir() == "osx-arm64"
     plan = _dry_run_link_records(
-        conda, channel, "qwen2.5-0.5b", "gemma-2-2b", python=python, solver=solver
+        conda, channel, "qwen2.5-0.5b", "bge-small-en", python=python, solver=solver
     )
-    formats = [r for r in plan.values() if r["name"] == "model-format"]
-    assert len(formats) == 1, plan
-    mutex_build = formats[0].get("build_string") or formats[0].get("build", "")
-    assert mutex_build == "gguf", formats
-    qwen_build = plan["qwen2.5-0.5b"].get("build_string") or plan["qwen2.5-0.5b"].get(
-        "build", ""
+    assert "model-format" not in plan, plan
+    qwen_build = (
+        plan["qwen2.5-0.5b"].get("build_string") or plan["qwen2.5-0.5b"]["build"]
     )
-    gemma_build = plan["gemma-2-2b"].get("build_string") or plan["gemma-2-2b"].get(
-        "build", ""
+    bge_build = (
+        plan["bge-small-en"].get("build_string") or plan["bge-small-en"]["build"]
     )
-    assert qwen_build.startswith("gguf_q4km_"), plan["qwen2.5-0.5b"]
-    assert gemma_build.startswith("gguf_q4km_"), plan["gemma-2-2b"]
+    # A combined solve may choose another valid build to share runtime dependencies.
+    # Individual platform preferences are checked by _assert_platform_default.
+    assert qwen_build in {
+        record["build"] for record in _channel_model_builds(channel, _host_subdir())
+    }, plan
+    assert bge_build.startswith("gguf_q4km_"), plan
 
-    # Case 3: qwen PINNED to mlx wants model-format mlx while gemma needs model-format gguf -- the
-    # single model-format package cannot satisfy both, so the solve is UNSAT. A hard pin, unlike the
-    # soft default in case 1, cannot be relaxed. (Only meaningful on osx-arm64, where an mlx build
-    # exists at all.)
-    if subdir == "osx-arm64":
+    if apple:
+        specs = ("qwen2.5-0.5b[build=mlx_*]", "bge-small-en")
+        pinned = _dry_run_link_records(
+            conda, channel, *specs, python=python, solver=solver
+        )
+        assert "model-format" not in pinned, pinned
+        pinned_qwen = (
+            pinned["qwen2.5-0.5b"].get("build_string")
+            or pinned["qwen2.5-0.5b"]["build"]
+        )
+        assert pinned_qwen.startswith("mlx_4bit_"), pinned["qwen2.5-0.5b"]
         assert _solve_fails(
             conda,
             channel,
-            "qwen2.5-0.5b[build=mlx_*]",
-            "gemma-2-2b",
-            # Classic can report a shared runtime in the conflict explanation.
-            # Both individual model selections have succeeded above.
+            *specs,
+            "model-format",
             reason="qwen2.5-0.5b" if solver == "classic" else "model-format",
             python=python,
             solver=solver,
-        ), "expected UNSAT for mlx-pinned qwen alongside gguf-only gemma"
+        )
 
-    # Case 4: an env-wide `model-format=*=gguf` force resolves both models to gguf.
     forced = _dry_run_link_records(
         conda,
         channel,
         "qwen2.5-0.5b",
-        "gemma-2-2b",
-        "model-format=*=gguf",
+        "bge-small-en",
+        "model-format=1.0=gguf",
         python=python,
         solver=solver,
     )
-    forced_qwen = forced["qwen2.5-0.5b"].get("build_string") or forced[
-        "qwen2.5-0.5b"
-    ].get("build", "")
-    forced_gemma = forced["gemma-2-2b"].get("build_string") or forced["gemma-2-2b"].get(
-        "build", ""
-    )
-    assert forced_qwen.startswith("gguf_q4km_"), forced["qwen2.5-0.5b"]
-    assert forced_gemma.startswith("gguf_q4km_"), forced["gemma-2-2b"]
+    mutex = forced["model-format"]
+    assert (mutex.get("build_string") or mutex["build"]) == "gguf", mutex
+    for model in ("qwen2.5-0.5b", "bge-small-en"):
+        record = forced[model]
+        assert (record.get("build_string") or record["build"]).startswith(
+            "gguf_q4km_"
+        ), record
 
     _assert_installed_format_mutex(conda, channel, python=python, solver=solver)
 
@@ -221,7 +219,7 @@ def _assert_installed_format_mutex(
     python: str,
     solver: str,
 ) -> None:
-    """Adding Gemma must adjust an installed Qwen without bypassing explicit pins."""
+    """Opt into and remove the format mutex in an existing native conda prefix."""
     with tempfile.TemporaryDirectory(
         prefix="conda-model-installed-mutex-"
     ) as temporary:
@@ -242,40 +240,92 @@ def _assert_installed_format_mutex(
             "-c",
             DEFAULTS,
         ]
-        specs = [f"python={python}", "qwen2.5-0.5b"]
-        if _host_subdir() == "osx-arm64" and solver == "classic":
-            # Equalize feature cost so this transaction starts with MLX and proves
-            # that installing the GGUF-only model changes the existing format.
-            specs.append("blas[build=openblas]")
-        _run([conda, "create", "--yes", *options, *specs], env)
-        records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
-        assert len(records) == 1, records
-        qwen = json.loads(records[0].read_text(encoding="utf-8"))
-        default = "mlx_4bit_" if _host_subdir() == "osx-arm64" else "gguf_q4km_"
-        assert qwen["build"].startswith(default), qwen
 
-        _run([conda, "install", "--yes", *options, "gemma-2-2b"], env)
-        for name, expected in (
-            ("qwen2.5-0.5b", "gguf_q4km_"),
-            ("gemma-2-2b", "gguf_q4km_"),
-            ("model-format", "gguf"),
-        ):
+        def installed_build(name: str) -> str | None:
             records = list((prefix / "conda-meta").glob(f"{name}-[0-9]*.json"))
-            assert len(records) == 1, records
+            assert len(records) <= 1, records
+            if not records:
+                return None
             record = json.loads(records[0].read_text(encoding="utf-8"))
-            assert record["build"].startswith(expected), record
+            assert record["name"] == name, record
+            return record["build"]
 
-        if _host_subdir() == "osx-arm64":
+        def assert_models(qwen_build: str, mutex: str | None) -> None:
+            for name, expected in (
+                ("qwen2.5-0.5b", qwen_build),
+                ("gemma-2-2b", "gguf_q4km_"),
+            ):
+                build = installed_build(name)
+                assert build is not None and build.startswith(expected), (name, build)
+            assert installed_build("model-format") == mutex
+
+        apple = _host_subdir() == "osx-arm64"
+        expected_qwen = "mlx_4bit_" if apple else "gguf_q4km_"
+        initial_specs = [f"python={python}", "qwen2.5-0.5b"]
+        if apple and solver == "classic":
+            # Equalize MLX's tracked BLAS feature so the higher model build wins.
+            # Both formats remain available without opting into the format mutex.
+            initial_specs.append("blas[build=openblas]")
+        _run(
+            [conda, "create", "--yes", *options, *initial_specs],
+            env,
+        )
+        qwen = installed_build("qwen2.5-0.5b")
+        assert qwen is not None and qwen.startswith(expected_qwen), qwen
+        assert installed_build("model-format") is None
+
+        # Request the mixed formats explicitly to avoid assuming that a combined solve
+        # preserves the preferred build of each individually installed model.
+        models = ["gemma-2-2b[build=gguf_q4km_*]"]
+        if apple:
+            models.append("qwen2.5-0.5b[build=mlx_*]")
+        _run([conda, "install", "--yes", *options, *models], env)
+        assert_models(expected_qwen, None)
+
+        # Explicit opt-in adjusts Qwen from MLX to GGUF on Apple Silicon.
+        _run([conda, "install", "--yes", *options, "model-format=1.0=gguf"], env)
+        assert_models("gguf_q4km_", "gguf")
+
+        if apple:
+            # Exact selectors retain the mutex even when the solver would remove a bare
+            # requested package from an existing prefix.
+            mlx = _model_build(channel, "qwen2.5-0.5b", "mlx_4bit_")
+            model_spec = f"qwen2.5-0.5b={mlx['version']}={mlx['build']}"
+            command = [conda, "install", "--dry-run", "--json", *options, model_spec]
+            if solver == "classic":
+                # Classic's conflict hints traverse depends but omit constrains. Prove
+                # the precise conflict with a matching-mutex control and the model's
+                # constraint instead of trusting an unrelated virtual-package hint.
+                assert "model-format 1.0 mlx" in mlx.get("constrains", []), mlx
+                mutexes = {
+                    record["build"]: record
+                    for record in _subdir_records(channel, "noarch", "model-format")
+                    if record["version"] == "1.0"
+                }
+                for build in ("mlx", "gguf"):
+                    mutex = mutexes[build]
+                    assert not mutex.get("depends") and not mutex.get("constrains"), (
+                        mutex
+                    )
+                control = subprocess.run(
+                    [*command, "model-format=1.0=mlx"],
+                    cwd=ROOT,
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                plan = json.loads(control.stdout)
+                assert plan["success"] is True, plan
+                builds = {
+                    record["name"]: record.get("build_string") or record["build"]
+                    for record in plan["actions"]["LINK"]
+                }
+                assert builds["qwen2.5-0.5b"] == mlx["build"], plan
+                assert builds["model-format"] == "mlx", plan
+
             result = subprocess.run(
-                [
-                    conda,
-                    "install",
-                    "--dry-run",
-                    "--json",
-                    *options,
-                    "qwen2.5-0.5b[build=mlx_*]",
-                    "gemma-2-2b=1.0.0",
-                ],
+                [*command, "model-format=1.0=gguf"],
                 cwd=ROOT,
                 env=env,
                 check=False,
@@ -288,10 +338,409 @@ def _assert_installed_format_mutex(
                 "UnsatisfiableError",
                 "LibMambaUnsatisfiableError",
             ), error
-            reason = "qwen2.5-0.5b" if solver == "classic" else "model-format"
-            assert reason in "\n".join(
-                str(error.get(field, "")) for field in ("message", "error")
-            ), error
+            if solver != "classic":
+                assert "model-format" in "\n".join(
+                    str(error.get(field, "")) for field in ("message", "error")
+                ), error
+            assert_models("gguf_q4km_", "gguf")
+
+        _run([conda, "remove", "--yes", *options, "model-format"], env)
+        assert installed_build("model-format") is None
+        for name in ("qwen2.5-0.5b", "gemma-2-2b"):
+            assert installed_build(name) is not None, name
+
+        if apple:
+            _run(
+                [
+                    conda,
+                    "install",
+                    "--yes",
+                    *options,
+                    "qwen2.5-0.5b[build=mlx_*]",
+                ],
+                env,
+            )
+        assert_models(expected_qwen, None)
+
+
+def _subdir_records(channel: Path, subdir: str, name: str) -> list[dict]:
+    """Every repodata record for package `name` in `channel/subdir` (missing subdir -> empty)."""
+    repo = channel / subdir / "repodata.json"
+    if not repo.is_file():
+        return []
+    repodata = json.loads(repo.read_text(encoding="utf-8"))
+    out: list[dict] = []
+    for section in ("packages", "packages.conda"):
+        for meta in repodata.get(section, {}).values():
+            if meta.get("name") == name:
+                out.append(meta)
+    return out
+
+
+def _assert_model_format_enum(channel: Path) -> None:
+    """The mutex metapackage publishes exactly one noarch build per USED format token and drops the
+    old unused `vllm`/`safetensors`. `ggml` (never `ggml-whisper`) proves the hyphen normalization."""
+    builds = {
+        (r.get("build_string") or r.get("build", ""))
+        for r in _subdir_records(channel, "noarch", "model-format")
+    }
+    assert builds == {"gguf", "mlx", "gptq", "onnx", "ggml"}, builds
+
+
+def _model_build(channel: Path, name: str, prefix: str) -> dict:
+    """The single host-subdir build of model `name` whose build string starts with `prefix`."""
+    hits = [
+        r
+        for r in _subdir_records(channel, _host_subdir(), name)
+        if (r.get("build_string") or r.get("build", "")).startswith(prefix)
+    ]
+    assert len(hits) == 1, (name, prefix, hits)
+    record = hits[0]
+    build = record.get("build_string") or record["build"]
+    assert "-" not in build and build.endswith(f"_{record['build_number']}"), record
+    return record
+
+
+def _assert_roster_repodata(channel: Path) -> None:
+    """Per-model repodata facts (no solver): build-string schema, format-appropriate engine in
+    `depends`, and VRAM floors in `constrains`. Build strings can never contain `-` (the filename
+    delimiter), so every token here is delimiter-free -- whisper's is `ggml`, not `ggml-whisper`."""
+    subdir = _host_subdir()
+
+    # EXPANDED text-gen models: gguf is the platform default on every subdir (q4_k_m, +1000) plus a
+    # second gguf quant, and (osx-arm64 only) an mlx build. Each maps (floor, 2nd-quant build prefix).
+    expanded = {
+        "llama-3.1-8b": (8, "gguf_q80_"),
+        "mistral-7b": (8, "gguf_q80_"),
+        "phi-3.5-mini": (4, "gguf_q80_"),
+        "gemma-2-2b": (4, "gguf_q80_"),
+        "gemma-2-27b": (32, "gguf_q80_"),
+        "llama-3.3-70b": (
+            48,
+            "gguf_q5ks_",
+        ),  # q8_0 is sharded upstream; q5_k_s is the single-file 2nd quant
+    }
+    for name, (floor, q2_prefix) in expanded.items():
+        default = _model_build(channel, name, "gguf_q4km_")
+        assert "llamacpp-engine 0.3.0 h5" in default["depends"], (name, default)
+        assert default["build_number"] >= 1000, (
+            name,
+            default,
+        )  # gguf is default everywhere
+        assert f"__gpu_mem >={floor}" in default.get("constrains", []), (name, default)
+        assert "model-format 1.0 gguf" in default.get("constrains", []), (name, default)
+        # Second gguf quant present (also llama.cpp), sitting below the default-quant tier.
+        q2 = _model_build(channel, name, q2_prefix)
+        assert "llamacpp-engine 0.3.0 h5" in q2["depends"], (name, q2)
+        assert q2["build_number"] < default["build_number"], (name, q2, default)
+        # mlx variant is osx-arm64 only (mlx-lm ships nowhere else).
+        if subdir == "osx-arm64":
+            mlx = _model_build(channel, name, "mlx_4bit_")
+            assert "mlx-engine 0.20.0 h4" in mlx["depends"], (name, mlx)
+            assert "model-format 1.0 mlx" in mlx.get("constrains", []), (name, mlx)
+
+    # Only linux-64 has a defaults CUDA vLLM build for the GPTQ variants.
+    for model in ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b"):
+        if subdir == "linux-64":
+            gptq = _model_build(channel, model, "gptq_int4_")
+            assert "vllm-engine 0.6.0 cuda3" in gptq["depends"], gptq
+            assert "llamacpp-engine <0" not in gptq.get("constrains", []), gptq
+        else:
+            assert not any(
+                record["build"].startswith("gptq_")
+                for record in _subdir_records(channel, subdir, model)
+            ), model
+
+    # FORMAT-LOCKED models keep a single build -- the demo that formats are not fungible.
+    def _only_prefix(name: str, prefix: str) -> None:
+        builds = [
+            (r.get("build_string") or r.get("build", ""))
+            for r in _subdir_records(channel, subdir, name)
+        ]
+        assert builds and all(b.startswith(prefix) for b in builds), (name, builds)
+
+    bge = _model_build(channel, "bge-small-en", "gguf_q4km_")
+    assert "llamacpp-engine 0.3.0 h5" in bge["depends"], bge
+    _only_prefix("bge-small-en", "gguf_")  # embedding: gguf only, no mlx/gptq
+    vl = _model_build(channel, "qwen2-vl-2b", "gguf_q4km_")
+    assert "__gpu_mem >=4" in vl.get("constrains", []), vl
+    _only_prefix("qwen2-vl-2b", "gguf_")  # vision: gguf only
+    # ling-mini-2.0 stays single-quant gguf (IQ2_XS) and carries its engine-version floor as a pin.
+    ling = _model_build(channel, "ling-mini-2.0", "gguf_iq2xs_")
+    assert any(d.startswith("llama.cpp >=0.0.6872") for d in ling["depends"]), ling
+    assert "__gpu_mem >=8" in ling.get("constrains", []), ling
+
+    # whisper: token normalized to `ggml` (NOT ggml-whisper); whisper.cpp engine; speech-to-text.
+    whisper = _model_build(channel, "whisper-base-en", "ggml_")
+    assert not any(
+        "ggml-whisper" in (r.get("build_string") or r.get("build", ""))
+        for r in _subdir_records(channel, subdir, "whisper-base-en")
+    ), "whisper build string must never contain the hyphenated ggml-whisper token"
+    assert "whispercpp-engine 1.8.0 h3" in whisper["depends"], whisper["depends"]
+    assert "model-format 1.0 ggml" in whisper.get("constrains", []), whisper
+    # phi-3-mini: onnx, solve/gate-only. Engine is unpinned-build onnx-engine (solver prefers the
+    # h_cpu fallback where __cuda is absent). Its floor is declared like any other.
+    phi = _model_build(channel, "phi-3-mini", "onnx_")
+    assert any(d.startswith("onnx-engine 1.20.0") for d in phi["depends"]), phi[
+        "depends"
+    ]
+    assert "model-format 1.0 onnx" in phi.get("constrains", []), phi
+
+
+def _assert_qwen7b_collapse(channel: Path) -> None:
+    """GGUF remains the default, with a CUDA-dependent GPTQ build on linux-64."""
+    gguf = _model_build(channel, "qwen2.5-7b", "gguf_q4km_")
+    assert "llamacpp-engine 0.3.0 h5" in gguf["depends"], gguf["depends"]
+    assert gguf["build_number"] >= 1000, gguf
+    assert "__gpu_mem >=8" in gguf.get("constrains", []), gguf
+    assert "model-format 1.0 gguf" in gguf.get("constrains", []), gguf
+    if _host_subdir() == "linux-64":
+        gptq = _model_build(channel, "qwen2.5-7b", "gptq_int4_")
+        assert "vllm-engine 0.6.0 cuda3" in gptq["depends"], gptq["depends"]
+        assert gptq["build_number"] < 1000, gptq
+        assert "__gpu_mem >=16" in gptq.get("constrains", []), gptq
+        assert "model-format 1.0 gptq" in gptq.get("constrains", []), gptq
+
+
+def _assert_roster_solves(
+    conda: str, channel: Path, *, python: str, solver: str
+) -> None:
+    """Native (host-subdir) solves for the wider roster. `__cuda` is a conda-core virtual package, so
+    the gptq/vLLM refusal is testable here; `__gpu_mem` is a PLUGIN virtual package (absent from this
+    bare solve), so the VRAM floors are vacuous and the floored models resolve -- the pixi-safe
+    property. Real low-VRAM refusal is exercised by the plugin's own suite (legacy test_poc.py)."""
+    # Compare platform build preferences using the full candidate set.
+    bare7b = _dry_run_link_records(
+        conda,
+        channel,
+        "qwen2.5-7b",
+        python=python,
+        solver=solver,
+        env={"CONDA_REPODATA_FNS": "repodata.json"},
+    )["qwen2.5-7b"]
+    bare7b_build = bare7b.get("build_string") or bare7b.get("build", "")
+    assert bare7b_build.startswith("gguf_q4km_"), bare7b
+
+    # The 2nd gguf quant is selectable by build glob on every platform.
+    q8 = _dry_run_link_records(
+        conda, channel, "qwen2.5-7b[build=gguf_q80_*]", python=python, solver=solver
+    )["qwen2.5-7b"]
+    assert (q8.get("build_string") or q8.get("build", "")).startswith("gguf_q80_"), q8
+
+    # Refuse absent CUDA on linux-64, and absent GPTQ builds on other platforms.
+    # Use a supported vLLM Python so that interpreter incompatibility cannot pass this check.
+    for model in ("qwen2.5-7b", "llama-3.1-8b"):
+        assert _solve_fails(
+            conda,
+            channel,
+            f"{model}[build=gptq_*]",
+            reason="__cuda" if _host_subdir() == "linux-64" else model,
+            python="3.12",
+            solver=solver,
+            env={"CONDA_OVERRIDE_CUDA": ""},
+        ), f"expected UNSAT for gptq {model} without a CUDA GPU"
+
+    # Solve/gate-only phi-3-mini resolves (onnx-engine's h_cpu fallback + onnxruntime from pkgs/main).
+    phi = _dry_run_link_records(
+        conda, channel, "phi-3-mini", python=python, solver=solver
+    )
+    assert "phi-3-mini" in phi and "onnx-engine" in phi, phi
+
+    # High-VRAM-floor models resolve where __gpu_mem is unreported (floor vacuous, pixi-safe).
+    for name in ("gemma-2-27b", "llama-3.3-70b"):
+        rec = _dry_run_link_records(conda, channel, name, python=python, solver=solver)
+        assert name in rec, (name, rec)
+
+    # The Unix launcher is not offered as a Windows package.
+    if _host_subdir() == "win-64":
+        assert _solve_fails(
+            conda, channel, "notes-qa", reason="notes-qa", python=python, solver=solver
+        )
+    else:
+        notes = _dry_run_link_records(
+            conda, channel, "notes-qa", python=python, solver=solver
+        )
+        for dep in ("notes-qa", "bge-small-en", "qwen2.5-0.5b", "faiss-cpu", "pypdf"):
+            assert dep in notes, (dep, sorted(notes))
+        notes_qwen = notes["qwen2.5-0.5b"].get("build_string") or notes[
+            "qwen2.5-0.5b"
+        ].get("build", "")
+        assert notes_qwen.startswith("gguf_q4km_"), notes["qwen2.5-0.5b"]
+
+    report = _dry_run_link_records(
+        conda, channel, "report-writer", python=python, solver=solver
+    )
+    for dep in ("report-writer", "gemma-2-27b"):
+        assert dep in report, (dep, sorted(report))
+
+
+def _assert_engine_variants(
+    conda: str, channel: Path, *, python: str, solver: str
+) -> None:
+    """Check runtime flavors and the compatibility of different model engines."""
+    engines = {
+        (record["name"], record["build"]): record
+        for name in ("onnx-engine", "vllm-engine")
+        for record in _subdir_records(channel, "noarch", name)
+    }
+    cpu = _dry_run_link_records(
+        conda, channel, "onnx-engine[build=h_cpu_3]", python=python, solver=solver
+    )
+    runtime = cpu["onnxruntime"]
+    assert (runtime.get("build_string") or runtime["build"]).endswith("_cpu"), runtime
+    assert (
+        "onnxruntime >=1.22.2,<2 *_cpu"
+        in engines[("onnx-engine", "h_cpu_3")]["depends"]
+    ), engines
+
+    cuda_env = {"CONDA_OVERRIDE_CUDA": "12.9"}
+    if _host_subdir() != "osx-arm64":
+        cuda = _dry_run_link_records(
+            conda,
+            channel,
+            "onnx-engine[build=h_cuda_4]",
+            python="3.12",
+            solver=solver,
+            env=cuda_env,
+        )
+        runtime = cuda["onnxruntime"]
+        assert (runtime.get("build_string") or runtime["build"]).endswith("_cuda"), (
+            runtime
+        )
+        assert (
+            "onnxruntime >=1.22.2,<2 *_cuda"
+            in engines[("onnx-engine", "h_cuda_4")]["depends"]
+        ), engines
+        for engine, runtime_flavor in (("h_cpu_3", "cuda"), ("h_cuda_4", "cpu")):
+            assert _solve_fails(
+                conda,
+                channel,
+                f"onnx-engine[build={engine}]",
+                f"onnxruntime[build=*_{runtime_flavor}]",
+                reason="onnxruntime",
+                python="3.12",
+                solver=solver,
+                env=cuda_env,
+            )
+
+    # Defaults CUDA vLLM supports linux-64. Overrides prove solving, not execution.
+    if _host_subdir() == "linux-64":
+        for model in ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b"):
+            specs = (f"{model}[build=gptq_*]", "bge-small-en")
+            mixed = _dry_run_link_records(
+                conda, channel, *specs, python="3.12", solver=solver, env=cuda_env
+            )
+            assert "vllm-engine" in mixed and "llamacpp-engine" in mixed, mixed
+            assert "model-format" not in mixed, mixed
+            runtime = mixed["vllm"]
+            assert (runtime.get("build_string") or runtime["build"]).startswith(
+                "cuda"
+            ), runtime
+            assert (
+                "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda3")]["depends"]
+            ), engines
+            assert _solve_fails(
+                conda,
+                channel,
+                *specs,
+                "model-format",
+                reason=model if solver == "classic" else "model-format",
+                python="3.12",
+                solver=solver,
+                env=cuda_env,
+            )
+        assert _solve_fails(
+            conda,
+            channel,
+            "vllm-engine",
+            "vllm[build=cpu_*]",
+            reason="vllm",
+            python="3.12",
+            solver=solver,
+            env=cuda_env,
+        )
+
+    # Defaults binaries vendor conflicting ggml files independently of our mutex.
+    if solver == "classic":
+        from conda.models.match_spec import MatchSpec
+
+        # Classic's hint graph omits constrains. Check the exact runtime requirement
+        # and each model's successful solve before requiring their combined refusal.
+        whisper = _dry_run_link_records(
+            conda,
+            channel,
+            "whisper-base-en",
+            "whisper.cpp >=1.8.4",
+            python=python,
+            solver=solver,
+        )["whisper.cpp"]
+        bge = _dry_run_link_records(
+            conda, channel, "bge-small-en", python=python, solver=solver
+        )
+        build = whisper.get("build_string") or whisper["build"]
+        runtime_spec = f"whisper.cpp={whisper['version']}={build}"
+        search = subprocess.run(
+            [
+                conda,
+                "search",
+                "--json",
+                "--override-channels",
+                "-c",
+                DEFAULTS,
+                "--platform",
+                _host_subdir(),
+                runtime_spec,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        records = json.loads(search.stdout)["whisper.cpp"]
+        assert len(records) == 1, records
+        record = records[0]
+        assert record["version"] == whisper["version"] and record["build"] == build, (
+            record
+        )
+        constraint = "llama.cpp <0.0.0a0"
+        assert constraint in record.get("constrains", []), record
+        llama = bge["llama.cpp"]
+        assert not MatchSpec(constraint).match(
+            {
+                "name": llama["name"],
+                "version": llama["version"],
+                "build": llama.get("build_string") or llama["build"],
+                "build_number": llama["build_number"],
+            }
+        ), llama
+        try:
+            _dry_run_link_records(
+                conda,
+                channel,
+                "whisper-base-en",
+                runtime_spec,
+                "bge-small-en",
+                python=python,
+                solver=solver,
+            )
+        except subprocess.CalledProcessError as exc:
+            error = json.loads(exc.stdout)
+            assert (
+                isinstance(error, dict)
+                and error.get("exception_name") == "UnsatisfiableError"
+            ), (exc.stdout, exc.stderr)
+        else:
+            raise AssertionError("Whisper's defaults runtime must exclude llama.cpp")
+    else:
+        assert _solve_fails(
+            conda,
+            channel,
+            "whisper-base-en",
+            "whisper.cpp >=1.8.4",
+            "bge-small-en",
+            reason="llama.cpp",
+            python=python,
+            solver=solver,
+        )
 
 
 def _assert_platform_default(
@@ -420,6 +869,12 @@ def main(argv: list[str] | None = None) -> int:
     _assert_platform_default(conda, channel, python=args.python, solver=args.solver)
     _assert_format_mutex(conda, channel, python=args.python, solver=args.solver)
 
+    _assert_model_format_enum(channel)
+    _assert_roster_repodata(channel)
+    _assert_qwen7b_collapse(channel)
+    _assert_roster_solves(conda, channel, python=args.python, solver=args.solver)
+    _assert_engine_variants(conda, channel, python=args.python, solver=args.solver)
+
     with tempfile.TemporaryDirectory(prefix="conda-model-recipes-") as temporary:
         prefix = Path(temporary) / "env"
         env = os.environ.copy()
@@ -430,7 +885,9 @@ def main(argv: list[str] | None = None) -> int:
             [conda, "info", "--json"], check=True, capture_output=True, text=True
         )
         env["CONDA_PKGS_DIRS"] = ",".join(json.loads(info.stdout)["pkgs_dirs"])
-        packages = ["conda-model-plugin", "doc-summarizer"]
+        packages = ["conda-model-plugin", "doc-summarizer", "report-writer"]
+        if os.name != "nt":
+            packages.append("notes-qa")
         if args.include_model_weights:
             packages.append("qwen2.5-0.5b-weights")
         _run(
@@ -457,7 +914,7 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        expected_gguf_number = 110 if _host_subdir() == "osx-arm64" else 1110
+        expected_gguf_number = 111 if _host_subdir() == "osx-arm64" else 1111
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
@@ -483,7 +940,7 @@ def main(argv: list[str] | None = None) -> int:
 
         for package, expected_build_number in (
             ("conda-model-runtime", 5),
-            ("conda-model-plugin", 7),
+            ("conda-model-plugin", 8),
             ("llamacpp-engine", 5),
         ):
             package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))
@@ -600,6 +1057,19 @@ assert pointer["files"][0]["size_bytes"] == 491400032
 
         _in_prefix(conda, prefix, "cm", "--help")
         _in_prefix(conda, prefix, "doc-summarizer", "--help")
+        launcher_env = {
+            **env,
+            "CONDA_PREFIX": str(Path(temporary) / "unrelated"),
+            "NOTES_QA_STORE": str(Path(temporary) / "notes-store"),
+        }
+        launcher_env.pop("CONDA_MODEL_PREFIX", None)
+        launcher = command_dir / (
+            "report-writer.exe" if os.name == "nt" else "report-writer"
+        )
+        _run([str(launcher), "--help"], env=launcher_env)
+        if os.name != "nt":
+            _run([str(command_dir / "notes-qa"), "--help"], env=launcher_env)
+            _run([str(command_dir / "notes-qa"), "status"], env=launcher_env)
         _python_in_prefix(prefix, "-m", "conda", "model", "--help")
         installed_records = {
             path.name for path in (prefix / "conda-meta").glob("*.json")

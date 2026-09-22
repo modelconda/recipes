@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "model_id": "qwen2.5-7b",
+  "format": "gguf",
+  "quant": "q4_k_m",
+  "engine": "llamacpp-engine",
+  "task": "text-generation",
+  "license": "Apache-2.0",
+  "source_revision": "8911e8a47f92bac19d6f5c64a2e2095bd2f7d031",
+  "weights_subpath": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+  "files": [
+    {
+      "filename": "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+      "source_url": "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/8911e8a47f92bac19d6f5c64a2e2095bd2f7d031/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+      "source_sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423",
+      "size_bytes": 4683074240
+    }
+  ]
+}

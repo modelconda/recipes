@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "model_id": "phi-3.5-mini",
+  "format": "mlx",
+  "quant": "4bit",
+  "engine": "mlx-engine",
+  "task": "text-generation",
+  "license": "MIT",
+  "source_revision": "7b2052fd882fe017300d4d42a4eb06a27b816af4",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "added_tokens.json",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/added_tokens.json",
+      "source_sha256": "5f5c94d30901fe9c961d776d51eadbda4454991a77b53d36e0be0571a8e72a7d",
+      "size_bytes": 293
+    },
+    {
+      "filename": "config.json",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/config.json",
+      "source_sha256": "6db0d08266c26038265c3a523917ff89214c4fd5893adbbb2cbca3128b9fa1d0",
+      "size_bytes": 4149
+    },
+    {
+      "filename": "configuration_phi3.py",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/configuration_phi3.py",
+      "source_sha256": "d25f57c0823fcb9753880a25e79ab562b039d6187102ac13e4ff26dd11e9a81c",
+      "size_bytes": 11153
+    },
+    {
+      "filename": "model.safetensors",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/model.safetensors",
+      "source_sha256": "37e64496aa28fa5d5e4f29561f435defcbf6f7c8387f360c0aed45d37b93dfd7",
+      "size_bytes": 2149696133
+    },
+    {
+      "filename": "model.safetensors.index.json",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/model.safetensors.index.json",
+      "source_sha256": "4ef199a5c6c29fa54d84d3710bfad4b5424b75bbd68872f9e1e12234bd3fd9c3",
+      "size_bytes": 32695
+    },
+    {
+      "filename": "modeling_phi3.py",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/modeling_phi3.py",
+      "source_sha256": "e737b46584be3ee907165eab54d8b18a18214acca4392a3ac9cbf37dbf9d3302",
+      "size_bytes": 73814
+    },
+    {
+      "filename": "sample_finetune.py",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/sample_finetune.py",
+      "source_sha256": "efb628083228e5248b7dff300e038964ea98b5c170c7544befa63b2675ae8491",
+      "size_bytes": 6131
+    },
+    {
+      "filename": "special_tokens_map.json",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/special_tokens_map.json",
+      "source_sha256": "474d699677e264edd3851559548cbbb61801ad8da6b249c81455007602313c34",
+      "size_bytes": 569
+    },
+    {
+      "filename": "tokenizer.json",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/tokenizer.json",
+      "source_sha256": "d0f067e1e15cd0a36ebef3668024882cb67a80b86fb4b7b4b128481f0d474db7",
+      "size_bytes": 1844436
+    },
+    {
+      "filename": "tokenizer.model",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/tokenizer.model",
+      "source_sha256": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347",
+      "size_bytes": 499723
+    },
+    {
+      "filename": "tokenizer_config.json",
+      "source_url": "https://huggingface.co/mlx-community/Phi-3.5-mini-instruct-4bit/resolve/7b2052fd882fe017300d4d42a4eb06a27b816af4/tokenizer_config.json",
+      "source_sha256": "cf1de23ab67807aed30e5145164c405c8c92890ca546112dd010de510fac3d1f",
+      "size_bytes": 3352
+    }
+  ]
+}

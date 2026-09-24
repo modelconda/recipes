@@ -55,22 +55,19 @@ reported (the plugin's gate), vacuous otherwise, so it never falsely refuses und
 Most text-gen models publish a **matrix**: two GGUF quants, an `mlx_4bit_*` build (osx-arm64 only),
 and, for selected models on `linux-64`, a `gptq_int4_*` build using CUDA vLLM. Its defaults
 runtime currently supports Python 3.11/3.12. NVIDIA execution remains unverified.
-**Build numbers prefer `gguf_q4km_*` for these text models on every subdir except `qwen2.5-0.5b` on
-Apple Silicon, which prefers MLX.** Other MLX/GPTQ builds are selected with explicit `[build=...]` globs. Every variant is a real, checksum-pinned
+**Build numbers prefer `gguf_q4km_*` for these text models on every subdir.** Other MLX/GPTQ builds are selected with explicit `[build=...]` globs. Every variant is a real, checksum-pinned
 pointer — models with no upstream MLX/GPTQ conversion (and the format-locked embedding/ASR/vision
 models below) stay single-format on purpose; that non-fungibility is the demo.
 
-Defaults are build-number preferences among candidates available to the solve. Classic minimizes
-tracked features first. MLX's NumPy dependency pulls in BLAS with the `nomkl` feature, so classic
-can prefer GGUF on Apple Silicon. The pinned llama.cpp 0.3.0.10760 is included in
-`current_repodata.json`. Full repodata does not override that preference. Use an explicit build glob
-when the format matters.
+Defaults are build-number preferences among candidates available to the solve. The pinned
+llama.cpp 0.3.0.10760 is included in `current_repodata.json`, so the GGUF default resolves without
+a full-index retry. Use an explicit build glob when the format matters.
 
 **Runnable text generation** — live on CPU/Metal via `llama.cpp`:
 
 | Package | Family | Build variants | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|---|
-| `qwen2.5-0.5b` | Qwen | `gguf_q4km_*`, `gguf_q80_*`, `mlx_4bit_*` (default on osx-arm64), `gptq_int4_*` | — | all | The reference bare model: three formats + a format-scoped quant axis. The one model that **flips its default to mlx on Apple Silicon** (build-number tier). |
+| `qwen2.5-0.5b` | Qwen | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*`, `gptq_int4_*` | — | all | The reference bare model: three formats + a format-scoped quant axis. |
 | `gemma-2-2b` | Google | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 4 GB | all | A second vendor, runnable, with the standard gguf×2 + mlx matrix. |
 | `phi-3.5-mini` | Microsoft | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 4 GB | all | A third vendor. |
 | `mistral-7b` | Mistral | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 8 GB | all | A fourth vendor. |

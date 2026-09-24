@@ -62,11 +62,10 @@ def _assert_format_variants(channel: Path) -> None:
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
         assert "mlx-engine 0.20.0 h4" in mlx[0]["depends"], mlx
-        assert mlx[0]["build_number"] >= 1000, mlx
-        assert gguf_q4km[0]["build_number"] < 1000, gguf_q4km
+        assert mlx[0]["build_number"] < 1000, mlx
     else:
         assert not mlx, builds
-        assert gguf_q4km[0]["build_number"] >= 1000, gguf_q4km
+    assert gguf_q4km[0]["build_number"] >= 1000, gguf_q4km
 
 
 def _dry_run_link_records(
@@ -260,18 +259,13 @@ def _assert_installed_format_mutex(
             assert installed_build("model-format") == mutex
 
         apple = _host_subdir() == "osx-arm64"
-        expected_qwen = "mlx_4bit_" if apple else "gguf_q4km_"
         initial_specs = [f"python={python}", "qwen2.5-0.5b"]
-        if apple and solver == "classic":
-            # Equalize MLX's tracked BLAS feature so the higher model build wins.
-            # Both formats remain available without opting into the format mutex.
-            initial_specs.append("blas[build=openblas]")
         _run(
             [conda, "create", "--yes", *options, *initial_specs],
             env,
         )
         qwen = installed_build("qwen2.5-0.5b")
-        assert qwen is not None and qwen.startswith(expected_qwen), qwen
+        assert qwen is not None and qwen.startswith("gguf_q4km_"), qwen
         assert installed_build("model-format") is None
 
         # Request the mixed formats explicitly to avoid assuming that a combined solve
@@ -280,9 +274,9 @@ def _assert_installed_format_mutex(
         if apple:
             models.append("qwen2.5-0.5b[build=mlx_*]")
         _run([conda, "install", "--yes", *options, *models], env)
-        assert_models(expected_qwen, None)
+        assert_models("mlx_4bit_" if apple else "gguf_q4km_", None)
 
-        # Explicit opt-in adjusts Qwen from MLX to GGUF on Apple Silicon.
+        # Explicit opt-in to the gguf mutex keeps GGUF (swapping an explicit MLX back on Apple Silicon).
         _run([conda, "install", "--yes", *options, "model-format=1.0=gguf"], env)
         assert_models("gguf_q4km_", "gguf")
 
@@ -360,7 +354,7 @@ def _assert_installed_format_mutex(
                 ],
                 env,
             )
-        assert_models(expected_qwen, None)
+        assert_models("mlx_4bit_" if apple else "gguf_q4km_", None)
 
 
 def _subdir_records(channel: Path, subdir: str, name: str) -> list[dict]:
@@ -756,36 +750,19 @@ def _assert_platform_default(
         conda, channel, "qwen2.5-0.5b", python=python, solver=solver
     )["qwen2.5-0.5b"]
     build = default.get("build_string") or default.get("build", "")
+    assert build.startswith("gguf_q4km_"), default
+    assert default["build_number"] >= 1000, default
     if subdir == "osx-arm64":
-        assert build.startswith(("mlx_4bit_", "gguf_q4km_")), default
-        preferred = default
-        if solver == "classic":
-            # Classic minimizes tracked features before comparing build numbers.
-            # Give both formats the same BLAS feature to check the MLX preference.
-            preferred = _dry_run_link_records(
-                conda,
-                channel,
-                "qwen2.5-0.5b",
-                "blas[build=openblas]",
-                python=python,
-                solver=solver,
-            )["qwen2.5-0.5b"]
-        preferred_build = preferred.get("build_string") or preferred.get("build", "")
-        assert preferred_build.startswith("mlx_4bit_"), preferred
-        assert preferred["build_number"] >= 1000, preferred
         mlx = _dry_run_link_records(
             conda, channel, "qwen2.5-0.5b[build=mlx_*]", python=python, solver=solver
         )["qwen2.5-0.5b"]
         mlx_build = mlx.get("build_string") or mlx.get("build", "")
         assert mlx_build.startswith("mlx_4bit_"), mlx
-        override = _dry_run_link_records(
-            conda, channel, "qwen2.5-0.5b[build=gguf_*]", python=python, solver=solver
-        )["qwen2.5-0.5b"]
-        override_build = override.get("build_string") or override.get("build", "")
-        assert override_build.startswith("gguf_q4km_"), override
-    else:
-        assert build.startswith("gguf_q4km_"), default
-        assert default["build_number"] >= 1000, default
+    override = _dry_run_link_records(
+        conda, channel, "qwen2.5-0.5b[build=gguf_*]", python=python, solver=solver
+    )["qwen2.5-0.5b"]
+    override_build = override.get("build_string") or override.get("build", "")
+    assert override_build.startswith("gguf_q4km_"), override
 
     for glob, prefix in (
         ("qwen2.5-0.5b[build=gguf_q4km_*]", "gguf_q4km_"),
@@ -914,7 +891,7 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = json.loads(records[0].read_text(encoding="utf-8"))
-        expected_gguf_number = 111 if _host_subdir() == "osx-arm64" else 1111
+        expected_gguf_number = 1112
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]

@@ -61,7 +61,9 @@ models below) stay single-format on purpose; that non-fungibility is the demo.
 
 Defaults are build-number preferences among candidates available to the solve. The pinned
 llama.cpp 0.3.0.10760 is included in `current_repodata.json`, so the GGUF default resolves without
-a full-index retry. Use an explicit build glob when the format matters.
+a full-index retry. Use an explicit build glob when the format matters. On Apple Silicon the classic
+solver weighs tracked features before build numbers, and MLX's NumPy dependency pulls in the `nomkl`
+feature, so a bare classic solve can pick MLX over the higher GGUF tier.
 
 **Runnable text generation** — live on CPU/Metal via `llama.cpp`:
 

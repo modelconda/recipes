@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""Exercise the recipe-built packages from a clean local environment."""
+"""Exercise the recipe-built packages from a clean local environment.
+
+Solver differences the tests account for:
+- libmamba follows build numbers, so the +1000 build-number tier selects the
+  default format (GGUF).
+- classic weighs tracked features before build numbers -- MLX's NumPy
+  dependency pulls in the `nomkl` feature, so classic picks MLX on osx-arm64 --
+  and omits `constrains` from its conflict hints. Bare-install defaults
+  therefore solve against full repodata (FULL_REPODATA) to neutralize the
+  feature preference, and `_solve_fails` reasons are matched per-solver.
+"""
 
 from __future__ import annotations
 
@@ -15,6 +25,10 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULTS = "https://repo.anaconda.com/pkgs/main"
+# Full repodata so the classic solver's `nomkl` feature preference does not
+# override the GGUF build-number tier on osx-arm64 (libmamba follows build
+# numbers either way; classic weighs tracked features first).
+FULL_REPODATA = {"CONDA_REPODATA_FNS": "repodata.json"}
 
 
 def _host_subdir() -> str:
@@ -227,6 +241,7 @@ def _assert_installed_format_mutex(
             **os.environ,
             "CONDA_MODEL_NO_PREFETCH": "1",
             "CONDA_MODEL_CACHE": str(Path(temporary) / "model-cache"),
+            **FULL_REPODATA,
         }
         options = [
             "--prefix",
@@ -503,14 +518,14 @@ def _assert_roster_solves(
     the gptq/vLLM refusal is testable here; `__gpu_mem` is a PLUGIN virtual package (absent from this
     bare solve), so the VRAM floors are vacuous and the floored models resolve -- the pixi-safe
     property. Real low-VRAM refusal is exercised by the plugin's own suite (legacy test_poc.py)."""
-    # Compare platform build preferences using the full candidate set.
+    # Full repodata (FULL_REPODATA) so classic follows the build-number tier.
     bare7b = _dry_run_link_records(
         conda,
         channel,
         "qwen2.5-7b",
         python=python,
         solver=solver,
-        env={"CONDA_REPODATA_FNS": "repodata.json"},
+        env=FULL_REPODATA,
     )["qwen2.5-7b"]
     bare7b_build = bare7b.get("build_string") or bare7b.get("build", "")
     assert bare7b_build.startswith("gguf_q4km_"), bare7b
@@ -747,7 +762,12 @@ def _assert_platform_default(
     """Check format and quant preferences, selections, and unavailable combinations."""
     subdir = _host_subdir()
     default = _dry_run_link_records(
-        conda, channel, "qwen2.5-0.5b", python=python, solver=solver
+        conda,
+        channel,
+        "qwen2.5-0.5b",
+        python=python,
+        solver=solver,
+        env=FULL_REPODATA,
     )["qwen2.5-0.5b"]
     build = default.get("build_string") or default.get("build", "")
     assert build.startswith("gguf_q4km_"), default

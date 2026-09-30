@@ -24,7 +24,20 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULTS = "https://repo.anaconda.com/pkgs/main"
+CHANNELS = {
+    "main": "https://repo.anaconda.com/pkgs/main",
+    "forge": "https://conda.anaconda.org/conda-forge",
+}
+LLAMA_CPP_VERSIONS = {"main": "0.3.0.10760", "forge": "10751"}
+ONNX_CUDA_PINS = {
+    "main": "onnxruntime >=1.22.2,<2 *_cuda",
+    "forge": "onnxruntime >=1.22.2,<2 *_cuda*",
+}
+ONNX_CUDA_GLOBS = {"main": "*_cuda", "forge": "*_cuda*"}
+OUTPUT_DIRS = {"main": "channel", "forge": "channel-forge"}
+# Set from --ecosystem in main() before any solve helpers run.
+RUNTIME_CHANNEL = CHANNELS["main"]
+ECOSYSTEM = "main"
 # Full repodata so the classic solver's `nomkl` feature preference does not
 # override the GGUF build-number tier on osx-arm64 (libmamba follows build
 # numbers either way; classic weighs tracked features first).
@@ -106,7 +119,7 @@ def _dry_run_link_records(
                 "-c",
                 channel.as_uri(),
                 "-c",
-                DEFAULTS,
+                RUNTIME_CHANNEL,
                 f"python={python}",
                 *specs,
             ],
@@ -252,7 +265,7 @@ def _assert_installed_format_mutex(
             "-c",
             channel.as_uri(),
             "-c",
-            DEFAULTS,
+            RUNTIME_CHANNEL,
         ]
 
         def installed_build(name: str) -> str | None:
@@ -549,7 +562,7 @@ def _assert_roster_solves(
             env={"CONDA_OVERRIDE_CUDA": ""},
         ), f"expected UNSAT for gptq {model} without a CUDA GPU"
 
-    # Solve/gate-only phi-3-mini resolves (onnx-engine's h_cpu fallback + onnxruntime from pkgs/main).
+    # Solve/gate-only phi-3-mini resolves (onnx-engine's h_cpu fallback + onnxruntime from the runtime channel).
     phi = _dry_run_link_records(
         conda, channel, "phi-3-mini", python=python, solver=solver
     )
@@ -613,19 +626,19 @@ def _assert_engine_variants(
             env=cuda_env,
         )
         runtime = cuda["onnxruntime"]
-        assert (runtime.get("build_string") or runtime["build"]).endswith("_cuda"), (
-            runtime
-        )
+        cuda_build = runtime.get("build_string") or runtime["build"]
+        # defaults' CUDA build ends with `_cuda`; conda-forge's ends with `_cuda130`/`_cuda129`.
+        assert "_cuda" in cuda_build and not cuda_build.endswith("_cpu"), runtime
         assert (
-            "onnxruntime >=1.22.2,<2 *_cuda"
-            in engines[("onnx-engine", "h_cuda_4")]["depends"]
+            ONNX_CUDA_PINS[ECOSYSTEM] in engines[("onnx-engine", "h_cuda_4")]["depends"]
         ), engines
         for engine, runtime_flavor in (("h_cpu_3", "cuda"), ("h_cuda_4", "cpu")):
+            glob = ONNX_CUDA_GLOBS[ECOSYSTEM] if runtime_flavor == "cuda" else "*_cpu"
             assert _solve_fails(
                 conda,
                 channel,
                 f"onnx-engine[build={engine}]",
-                f"onnxruntime[build=*_{runtime_flavor}]",
+                f"onnxruntime[build={glob}]",
                 reason="onnxruntime",
                 python="3.12",
                 solver=solver,
@@ -695,7 +708,7 @@ def _assert_engine_variants(
                 "--json",
                 "--override-channels",
                 "-c",
-                DEFAULTS,
+                RUNTIME_CHANNEL,
                 "--platform",
                 _host_subdir(),
                 runtime_spec,
@@ -838,12 +851,19 @@ def _python_in_prefix(prefix: Path, *args: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global ECOSYSTEM, RUNTIME_CHANNEL
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--channel",
         type=Path,
-        default=ROOT / "channel",
-        help="recipe-built local channel (default: ./channel)",
+        default=None,
+        help="recipe-built local channel (default: ./channel or ./channel-forge)",
+    )
+    parser.add_argument(
+        "--ecosystem",
+        choices=("main", "forge"),
+        default="main",
+        help="channel ecosystem the recipes were built against (default: main)",
     )
     parser.add_argument(
         "--python",
@@ -857,7 +877,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--solver", choices=("classic", "libmamba"), default="libmamba")
     args = parser.parse_args(argv)
-    channel = args.channel.resolve()
+    ECOSYSTEM = args.ecosystem
+    RUNTIME_CHANNEL = CHANNELS[args.ecosystem]
+    channel = (args.channel or ROOT / OUTPUT_DIRS[args.ecosystem]).resolve()
     conda = shutil.which("conda")
     if not conda:
         raise RuntimeError("conda is required to test recipes")
@@ -900,7 +922,7 @@ def main(argv: list[str] | None = None) -> int:
                 "-c",
                 channel.as_uri(),
                 "-c",
-                DEFAULTS,
+                RUNTIME_CHANNEL,
                 f"python={args.python}",
                 *packages,
             ],
@@ -965,7 +987,7 @@ def main(argv: list[str] | None = None) -> int:
         llama_records = list((prefix / "conda-meta").glob("llama.cpp-*.json"))
         assert len(llama_records) == 1, llama_records
         llama_record = json.loads(llama_records[0].read_text(encoding="utf-8"))
-        assert llama_record["version"] == "0.3.0.10760", llama_record
+        assert llama_record["version"] == LLAMA_CPP_VERSIONS[ECOSYSTEM], llama_record
 
         command_dir = prefix / ("Scripts" if os.name == "nt" else "bin")
         cm = command_dir / ("cm.exe" if os.name == "nt" else "cm")
@@ -1044,7 +1066,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
                 "-c",
                 channel.as_uri(),
                 "-c",
-                DEFAULTS,
+                RUNTIME_CHANNEL,
                 "qwen2.5-0.5b-weights",
             )
             assert not model.exists()
@@ -1095,7 +1117,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
                 "-c",
                 channel.as_uri(),
                 "-c",
-                DEFAULTS,
+                RUNTIME_CHANNEL,
             ],
             env=env,
             capture_output=True,
@@ -1172,7 +1194,7 @@ _write_ownership_receipt(
             "-c",
             channel.as_uri(),
             "-c",
-            DEFAULTS,
+            RUNTIME_CHANNEL,
             "qwen2.5-0.5b",
         )
         assert not pointer.exists()

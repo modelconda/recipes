@@ -2,35 +2,51 @@
 
 Guidance for AI agents working in this repo.
 
-## Channel policy: `defaults`/`pkgs/main` only, or our own channel
+## Channel policy: one blessed ecosystem per channel, nothing else
 
-When adding a dependency, it must come from **one of two places** — nothing else:
+The same recipe tree builds **two channels**, one per ecosystem:
 
-1. **The main channel (`defaults` / `pkgs/main`).** Every runtime/library dependency an
-   engine or package resolves at the attendee's install time (e.g. `llama.cpp`, `onnxruntime`,
-   `mlx-lm`, `vllm`, `whisper.cpp`, `python`) must be available on `defaults`/`pkgs/main`. Do
-   **not** reach for `conda-forge` or any other third-party channel to satisfy a dependency.
+- **`./channel`** (`--ecosystem main`) — resolves every runtime/library dependency from
+  `defaults` / `pkgs/main`.
+- **`./channel-forge`** (`--ecosystem forge`) — resolves them from `conda-forge`.
 
-2. **Our custom channel**, built from the checked-in recipes under `recipes/` into `./channel/`.
-   Anything we author ourselves — engine packages, model packages, consumer apps, the runtime,
-   the plugin — lives here. If a package isn't on `defaults`/`pkgs/main` and we still want it,
-   the answer is to **add a checked-in recipe** so it is built into our channel, not to pull it
-   from another channel.
+When adding a dependency, it must come from **the channel's own ecosystem, or our own channel** —
+nothing else:
 
-**Why:** the demo installs from `defaults` (see `docs/why.md`, `spec/07_build_notes.md`), and
-the thesis depends on the real runtimes being resolved from the main channel in the same solve
-as the model. A `conda-forge`-only dependency would break "installs everywhere from the blessed
-channel" and quietly widen the trust perimeter the project is arguing for.
+1. **The ecosystem's runtime channel.** Every runtime/library dependency an engine or package
+   resolves at install time (e.g. `llama.cpp`, `onnxruntime`, `mlx-lm`, `vllm`, `whisper.cpp`,
+   `python`) must be available on the channel the recipe is built against: `defaults`/`pkgs/main`
+   for the `main` channel, `conda-forge` for the `forge` channel. Do **not** reach for a
+   third-party channel to satisfy a dependency.
 
-**Before adding any new package, verify it's on `pkgs/main`:**
+2. **Our custom channel**, built from the checked-in recipes under `recipes/`. Anything we author
+   ourselves — engine packages, model packages, consumer apps, the runtime, the plugin — lives
+   here. If a package isn't on the ecosystem's channel and we still want it, the answer is to
+   **add a checked-in recipe**, not to pull it from another channel.
+
+**The two channels are one recipe tree.** Only the engine recipes whose runtime pins live in a
+channel-specific version namespace (`llamacpp-engine`'s `llama.cpp` pin, `onnx-engine`'s
+`onnxruntime` CUDA build-string suffix) render differently per ecosystem, selected by the
+`ecosystem` variant in their `conda_build_config.yaml`. Every other package is byte-identical
+across the two channels. When you change a runtime pin, change it for **both** ecosystems (both
+selector branches), and bump the build number once.
+
+**Why:** each channel installs from one blessed ecosystem (`-c ./channel -c defaults` or
+`-c ./channel-forge -c conda-forge`), and the thesis depends on the real runtimes being resolved
+from that ecosystem in the same solve as the model. A dependency from a *third* channel would
+break "installs everywhere from the blessed channel" and quietly widen the trust perimeter the
+project is arguing for.
+
+**Before adding any new package, verify it's on the ecosystem's channel:**
 
 ```bash
-conda search -c defaults --override-channels <pkg> --platform <subdir>
+conda search -c defaults --override-channels <pkg> --platform <subdir>      # main
+conda search -c conda-forge --override-channels <pkg> --platform <subdir>   # forge
 ```
 
-If it's on `pkgs/main` for the subdirs we target — use it directly. If it's **not**, either
-find a `pkgs/main` alternative or package it into our channel through `recipes/`. Do not
-silently add a `-c conda-forge` edge.
+If it's on the channel for the subdirs we target — use it directly. If it's **not**, either find
+an alternative on that channel or package it into our channel through `recipes/`. Do not silently
+add a third-channel edge.
 
 **Cross-platform check:** searching from this osx-arm64 host gives false negatives for
 linux-only packages. Always pass `--platform <subdir>` for each target subdir explicitly

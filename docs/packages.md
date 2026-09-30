@@ -23,7 +23,8 @@ The packages fall into four layers:
 Normal model packages do not bundle weights or vendored binaries. A model package is a small JSON
 pointer. The optional offline POC weights package is the one explicit exception. Other large
 components such as `llama.cpp`, `faiss-cpu`, `onnxruntime`, `vllm`, and `pypdf` remain ordinary
-`depends` edges resolved from `pkgs/main` at install time (see [AGENTS.md](../AGENTS.md)).
+`depends` edges resolved from the channel's ecosystem at install time — `pkgs/main` for `./channel`,
+`conda-forge` for `./channel-forge` (see [AGENTS.md](../AGENTS.md)).
 
 `all` below means the four target subdirs the CI matrix builds and installs: `linux-64`,
 `linux-aarch64`, `win-64`, `osx-arm64`. (Windows-ARM is a genuine gap — `pkgs/main` ships no
@@ -33,17 +34,17 @@ components such as `llama.cpp`, `faiss-cpu`, `onnxruntime`, `vllm`, and `pypdf` 
 
 ## Engines
 
-An engine ships no code of its own — it `depends` on the real runtime (from `pkgs/main`) plus
-`conda-model-runtime`. Each model declares its engine explicitly. The solver validates that choice
-and may select only a platform or accelerator build within the declared engine.
+An engine ships no code of its own — it `depends` on the real runtime (from the channel's
+ecosystem) plus `conda-model-runtime`. Each model declares its engine explicitly. The solver
+validates that choice and may select only a platform or accelerator build within the declared engine.
 
 | Package | Format → runtime | Hardware gate | Platforms | Demonstrates |
 |---|---|---|---|---|
 | `llamacpp-engine` | GGUF → `llama.cpp` | none (CPU/Metal/CUDA) | all | The baseline: one engine, every OS, no gate. |
 | `onnx-engine` | ONNX → `onnxruntime` | `__cuda` picks `h_cuda_*` vs `h_cpu_*` build | all | A hardware *axis* on the engine — the higher build number prefers CUDA when its runtime is compatible, otherwise CPU remains available. |
-| `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon (`mlx-lm` is `osx-arm64`-only on `pkgs/main`). |
-| `vllm-engine` | GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64`, Python 3.11/3.12 | Requires a CUDA build of vLLM from defaults. Other platforms and GPU-less hosts cannot install this engine. NVIDIA execution is not verified in this POC. |
-| `whispercpp-engine` | ggml → `whisper.cpp` | none | all | `whisper.cpp` is on `pkgs/main` for **every** target subdir, including `win-64` — no Windows gap here. |
+| `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon (`mlx-lm` is `osx-arm64`-only on both channels). |
+| `vllm-engine` | GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64`, Python 3.11/3.12 | Requires a CUDA build of vLLM from the channel's ecosystem. Other platforms and GPU-less hosts cannot install this engine. NVIDIA execution is not verified in this POC. |
+| `whispercpp-engine` | ggml → `whisper.cpp` | none | all | `whisper.cpp` is on both channels for **every** target subdir, including `win-64` — no Windows gap here. |
 
 ## Models
 

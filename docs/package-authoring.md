@@ -106,10 +106,12 @@ place. conda-ship 0.9.0 can also retain extracted packages in Rattler's shared c
 offline prefix does not prove that every cached copy of the GGUF is gone. The current runtime has no
 uninstall command for both locations.
 
-Use the channel with stock conda or Pixi alongside `defaults`:
+Use the channel with stock conda or Pixi alongside its ecosystem's runtime channel — `defaults` for
+`./channel`, `conda-forge` for `./channel-forge`:
 
 ```bash
 conda create -n model-demo --override-channels -c ./channel -c defaults qwen2.5-0.5b
+conda create -n model-demo --override-channels -c ./channel-forge -c conda-forge qwen2.5-0.5b
 ```
 
 ```toml

@@ -25,8 +25,12 @@ def build_recipes() -> ModuleType:
     [
         (
             "onnx-engine",
-            [({"cuda_enabled": [False]}, False), ({"cuda_enabled": [True]}, True)],
+            [
+                ({"cuda_enabled": [False], "ecosystem": ["main"]}, False),
+                ({"cuda_enabled": [True], "ecosystem": ["main"]}, True),
+            ],
         ),
+        ("llamacpp-engine", [({"ecosystem": ["main"]}, False)]),
         (
             "qwen2.5-0.5b",
             [({"format": ["gguf", "mlx"]}, False), ({"format": ["gptq"]}, True)],
@@ -95,6 +99,6 @@ def test_build_omits_unavailable_cuda_vllm(
     monkeypatch.setattr(build_recipes.platform, "machine", lambda: machine)
 
     assert not build_recipes._include("vllm-engine")
-    assert build_recipes._build_jobs("qwen2.5-0.5b") == (
+    assert build_recipes._build_jobs("qwen2.5-0.5b", "main") == (
         ({"format": ["gguf", "mlx"]}, False),
     )

@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Build the supported local channel from checked-in conda recipes."""
+"""Build the supported local channel from checked-in conda recipes.
+
+Two channels are built from the same recipe tree, one per ecosystem: `--ecosystem main` writes
+`./channel` and resolves the real runtimes (llama.cpp, onnxruntime, vllm, mlx-lm, whisper.cpp)
+from defaults/pkgs/main; `--ecosystem forge` writes `./channel-forge` and resolves them from
+conda-forge. Only the engine recipes that pin a runtime in a channel-specific version namespace
+(llamacpp-engine, onnx-engine) render differently per ecosystem; every other package is identical
+across the two channels.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +20,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULTS = "https://repo.anaconda.com/pkgs/main"
+CHANNELS = {
+    "main": "https://repo.anaconda.com/pkgs/main",
+    "forge": "https://conda.anaconda.org/conda-forge",
+}
+OUTPUT_DIRS = {"main": "channel", "forge": "channel-forge"}
 # Dependency order: runtime + plugin, then engines, then the format mutex, then models (each solved
 # against the engines above it at test time), then consumer apps (solved against their models).
 BASE_RECIPES = (
@@ -57,10 +69,16 @@ GPTQ_RECIPES = frozenset({"qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b"})
 
 def _build_jobs(
     name: str,
+    ecosystem: str,
 ) -> tuple[tuple[dict[str, list[str | bool]] | None, bool], ...]:
     """Select variants while retaining tests for every CPU-capable build."""
     if name == "onnx-engine":
-        return (({"cuda_enabled": [False]}, False), ({"cuda_enabled": [True]}, True))
+        return (
+            ({"cuda_enabled": [False], "ecosystem": [ecosystem]}, False),
+            ({"cuda_enabled": [True], "ecosystem": [ecosystem]}, True),
+        )
+    if name == "llamacpp-engine":
+        return (({"ecosystem": [ecosystem]}, False),)
     if name in GPTQ_RECIPES:
         cpu = ({"format": ["gguf", "mlx"]}, False)
         return (cpu, ({"format": ["gptq"]}, True)) if _is_linux_64() else (cpu,)
@@ -95,17 +113,31 @@ def _run(command: list[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
+        "--ecosystem",
+        choices=("main", "forge"),
+        default="main",
+        help="channel ecosystem to build against (default: main)",
+    )
+    parser.add_argument(
         "--include-model-weights",
         action="store_true",
         help="build the optional package-owned Qwen GGUF",
     )
     args = parser.parse_args(argv)
-    _run([sys.executable, str(ROOT / "scripts" / "test_recipe_metadata.py")])
+    ecosystem = args.ecosystem
+    _run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "test_recipe_metadata.py"),
+            "--ecosystem",
+            ecosystem,
+        ]
+    )
     recipes = [name for name in BASE_RECIPES if _include(name)]
     if args.include_model_weights:
         recipes.insert(recipes.index("doc-summarizer"), MODEL_WEIGHTS_RECIPE)
 
-    output = ROOT / "channel"
+    output = ROOT / OUTPUT_DIRS[ecosystem]
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
@@ -115,10 +147,10 @@ def main(argv: list[str] | None = None) -> int:
         raise RuntimeError("conda is required to build recipes")
 
     for index, name in enumerate(recipes):
-        channels = ["-c", DEFAULTS]
+        channels = ["-c", CHANNELS[ecosystem]]
         if index:
             channels = ["-c", output.as_uri(), *channels]
-        for variants, skip_tests in _build_jobs(name):
+        for variants, skip_tests in _build_jobs(name, ecosystem):
             variant_args = ["--variants", json.dumps(variants)] if variants else []
             _run(
                 [

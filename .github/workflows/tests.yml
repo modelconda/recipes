@@ -99,3 +99,7 @@ jobs:
         run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10 --solver classic
       - name: Test on Python 3.14 with libmamba
         run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14 --solver libmamba
+      - name: Build conda-forge channel
+        run: pixi run --locked --environment package build-forge-channel
+      - name: Test conda-forge channel on Python 3.14 with libmamba
+        run: pixi run --locked --environment package python scripts/test_recipes.py --ecosystem forge --python 3.14 --solver libmamba

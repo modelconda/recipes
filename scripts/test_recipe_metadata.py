@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import tempfile
@@ -16,14 +17,16 @@ from conda_build.api import render
 from conda_build.config import Config
 
 ROOT = Path(__file__).resolve().parent.parent
+LLAMA_CPP_VERSIONS = {"main": "0.3.0.10760", "forge": "10751"}
 
 
-def _render(name: str, config: Config) -> list[PackageRecord]:
+def _render(name: str, config: Config, ecosystem: str) -> list[PackageRecord]:
     return [
         PackageRecord(channel="recipe-tests", **metadata.info_index())
         for metadata, _, _ in render(
             ROOT / "recipes" / name,
             config=config,
+            variants={"ecosystem": [ecosystem]},
             finalize=False,
             bypass_env_check=True,
         )
@@ -47,7 +50,9 @@ def _assert_unsatisfiable(records: list[PackageRecord], *specs: str) -> None:
     )
 
 
-def _assert_existing_update(current: list[PackageRecord]) -> None:
+def _assert_existing_update(
+    current: list[PackageRecord], llama_cpp_version: str
+) -> None:
     # These identities and dependencies were emitted by the original #35 recipes.
     previous = (
         ("conda-model-runtime", "py_2", 2, ["python >=3.10"]),
@@ -115,7 +120,7 @@ def _assert_existing_update(current: list[PackageRecord]) -> None:
     ]
     current_llama = PackageRecord.from_objects(
         next(record for record in external if record.name == "llama.cpp"),
-        version="0.3.0.10760",
+        version=llama_cpp_version,
     )
     records = [*current, *installed, *external, current_llama]
     result = Resolve({record: record for record in records}).install(
@@ -132,7 +137,16 @@ def _assert_existing_update(current: list[PackageRecord]) -> None:
     )
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--ecosystem",
+        choices=("main", "forge"),
+        default="main",
+        help="channel ecosystem the recipes are rendered for (default: main)",
+    )
+    args = parser.parse_args(argv)
+    ecosystem = args.ecosystem
     model_names = sorted(
         {path.parent.name for path in (ROOT / "recipes").glob("*/conda-model*.json")}
     )
@@ -145,21 +159,25 @@ def main() -> int:
             ROOT / "recipes/qwen2.5-0.5b/conda-model.json",
             Path(config.work_dir) / "conda-model.json",
         )
-        models = [record for name in model_names for record in _render(name, config)]
+        models = [
+            record
+            for name in model_names
+            for record in _render(name, config, ecosystem)
+        ]
         qwen = next(
             record
             for record in models
             if record.name == "qwen2.5-0.5b" and record.build.startswith("gguf_q4km_")
         )
-        weights = _render("qwen2.5-0.5b-weights", config)[0]
-        app = _render("doc-summarizer", config)[0]
+        weights = _render("qwen2.5-0.5b-weights", config, ecosystem)[0]
+        app = _render("doc-summarizer", config, ecosystem)[0]
         # Keep actual engine identities and model dependency edges. External engine
         # runtimes are outside these focused model-package solves.
         dependencies = {MatchSpec(dependency).name for dependency in qwen.depends}
         support = [
             PackageRecord.from_objects(record, depends=())
             for name in sorted(dependencies)
-            for record in _render(name, config)
+            for record in _render(name, config, ecosystem)
         ]
         update_records = [
             qwen,
@@ -172,11 +190,11 @@ def main() -> int:
                     "conda-model-plugin",
                     "llamacpp-engine",
                 )
-                for record in _render(name, config)
+                for record in _render(name, config, ecosystem)
             ],
         ]
         if (ROOT / "recipes/model-format").is_dir():
-            update_records.extend(_render("model-format", config))
+            update_records.extend(_render("model-format", config, ecosystem))
 
     for current, old_name, old_build in (
         (qwen, "qwen2.5-0.5b-gguf", "q4_k_m_4"),
@@ -200,7 +218,7 @@ def main() -> int:
     )
     assert app != previous_app, "doc-summarizer reuses the previous package identity"
     print("PASS: application dependency changes have a new package identity")
-    _assert_existing_update(update_records)
+    _assert_existing_update(update_records, LLAMA_CPP_VERSIONS[ecosystem])
     print("PASS: installed packages update through the complete dependency chain")
 
     for record in models:

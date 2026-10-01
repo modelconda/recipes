@@ -36,6 +36,10 @@ BASE_RECIPES = (
     "mlx-engine",
     "vllm-engine",
     "whispercpp-engine",
+    # AirLLM: the library (noarch python from the PyPI sdist), our adapter, then the engine contract
+    "airllm",
+    "conda-model-airllm",
+    "airllm-engine",
     # Format mutex metapackage
     "model-format",
     # Models (bare names; format/quant are build-string variants)
@@ -48,6 +52,7 @@ BASE_RECIPES = (
     "ling-mini-2.0",
     "gemma-2-27b",
     "llama-3.3-70b",
+    "tinyllama-1.1b",
     "qwen2-vl-2b",
     "bge-small-en",
     "phi-3-mini",
@@ -63,8 +68,20 @@ MODEL_WEIGHTS_RECIPE = "qwen2.5-0.5b-weights"
 OSX_ARM64_ONLY_RECIPES = frozenset({"mlx-engine"})
 # Defaults CUDA vLLM is currently available only for Linux x86-64.
 LINUX_64_ONLY_RECIPES = frozenset({"vllm-engine"})
+# AirLLM targets linux-64 (torch streaming) and osx-arm64 (its MLX class) only. tinyllama-1.1b is
+# the safetensors-only model that runs on those two subdirs (its recipe skips everywhere else).
+LINUX_64_OR_OSX_ARM64_RECIPES = frozenset(
+    {"airllm", "conda-model-airllm", "airllm-engine", "tinyllama-1.1b"}
+)
 # Only CUDA-dependent variants require an unavailable GPU on ordinary CI hosts.
 GPTQ_RECIPES = frozenset({"qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b"})
+# CPU-capable formats of the GPTQ recipes, built (and tested) on every host. Recipes `skip:` the
+# pairs a subdir does not publish, e.g. mlx off Apple Silicon and safetensors off linux-64.
+CPU_FORMATS = {
+    "qwen2.5-0.5b": ["gguf", "mlx", "safetensors"],
+    "qwen2.5-7b": ["gguf", "mlx"],
+    "llama-3.1-8b": ["gguf", "mlx"],
+}
 
 
 def _build_jobs(
@@ -80,7 +97,7 @@ def _build_jobs(
     if name == "llamacpp-engine":
         return (({"ecosystem": [ecosystem]}, False),)
     if name in GPTQ_RECIPES:
-        cpu = ({"format": ["gguf", "mlx"]}, False)
+        cpu = ({"format": CPU_FORMATS[name]}, False)
         return (cpu, ({"format": ["gptq"]}, True)) if _is_linux_64() else (cpu,)
     return ((None, name == "vllm-engine"),)
 
@@ -100,6 +117,10 @@ def _include(name: str) -> bool:
     if name in OSX_ARM64_ONLY_RECIPES and not _is_osx_arm64():
         return False
     if name in LINUX_64_ONLY_RECIPES and not _is_linux_64():
+        return False
+    if name in LINUX_64_OR_OSX_ARM64_RECIPES and not (
+        _is_linux_64() or _is_osx_arm64()
+    ):
         return False
     if name == "notes-qa" and sys.platform == "win32":
         return False

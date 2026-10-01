@@ -174,6 +174,117 @@ jobs:
             exit 1
           fi
 
+  airllm-cpu:
+    # AirLLM layer streaming on a GPU-less linux-64 runner: the explicit `safetensors_*` build of
+    # qwen2.5-0.5b, its one-time layer split into the shared cache, split reuse on a second run, and
+    # GC of the derived split once the model is removed.
+    name: airllm-cpu (linux-64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CONDA_MODEL_NO_VRAM_GATE: "1"
+      CONDA_MODEL_NO_PREFETCH: "1"
+      # Deliberately NO CONDA_MODEL_CACHE: GC never sweeps an explicit override, and this job asserts
+      # the derived split is reclaimed. The default cache is <conda-root>/conda-model-cache.
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up conda (base env, Python 3.13)
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-update-conda: true
+          python-version: "3.13"
+          activate-environment: base
+
+      - name: Accept Anaconda channel Terms of Service
+        run: |
+          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+
+      - name: Build the canonical recipe channel
+        run: |
+          conda install -n base --yes --override-channels -c defaults \
+            "conda-build>=26.7,<27" "conda-index>=0.12,<0.13"
+          python scripts/build_recipes.py
+
+      - name: Install the plugin into base
+        run: |
+          conda install -n base -c ./channel -c defaults --override-channels -y conda-model-plugin
+          conda model --help
+          echo "MODEL_CACHE=$(conda info --base)/conda-model-cache" >> "$GITHUB_ENV"
+
+      - name: Install the AirLLM build explicitly
+        run: |
+          conda create -n air -y python=3.13
+          conda install -n air -c ./channel -c defaults --override-channels -y \
+            "qwen2.5-0.5b[build=safetensors_*]"
+          conda list -n air qwen2.5-0.5b | grep -q safetensors_bf16_
+          conda list -n air airllm-engine | grep -q airllm-engine
+
+      - name: Restore weight cache
+        id: weights
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.MODEL_CACHE }}
+          key: weights-qwen2.5-0.5b-safetensors-${{ runner.os }}-${{ hashFiles('recipes/qwen2.5-0.5b/conda-model-safetensors-bf16.json') }}
+
+      - name: Fetch + verify weights (fail loudly)
+        run: conda run --no-capture-output -n air cm fetch qwen2.5-0.5b
+
+      - name: Save weight cache
+        # Saved right after the fetch: the job ends by removing the model, which GCs the blobs.
+        if: steps.weights.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.MODEL_CACHE }}
+          key: ${{ steps.weights.outputs.cache-primary-key }}
+
+      - name: First run splits into layer shards and generates
+        timeout-minutes: 30
+        run: |
+          out=$(conda run --no-capture-output -n air cm run qwen2.5-0.5b "Answer in one word: what color is the sky?")
+          echo "----- model output -----"
+          echo "$out"
+          echo "------------------------"
+          [ -n "$out" ] || { echo "FAIL: cm run produced no stdout" >&2; exit 1; }
+          markers=("$MODEL_CACHE"/derived/airllm/*/.complete)
+          [ "${#markers[@]}" -eq 1 ] && [ -f "${markers[0]}" ] || {
+            echo "FAIL: expected exactly one completed layer split, got: ${markers[*]}" >&2; exit 1; }
+          ref_token=("$(conda info --base)"/envs/air/share/conda-model/qwen2.5-0.5b/.airllm-ref-*)
+          [ -f "${ref_token[0]}" ] || { echo "FAIL: no layer-shard reference token" >&2; exit 1; }
+          stat -c %Y "${markers[0]}" > "$RUNNER_TEMP/split-mtime"
+
+      - name: Second run reuses the split
+        timeout-minutes: 30
+        run: |
+          out=$(conda run --no-capture-output -n air cm run qwen2.5-0.5b "Answer in one word: what color is grass?" 2>"$RUNNER_TEMP/second.err")
+          cat "$RUNNER_TEMP/second.err" >&2
+          echo "$out"
+          [ -n "$out" ] || { echo "FAIL: second cm run produced no stdout" >&2; exit 1; }
+          if grep -q "splitting qwen2.5-0.5b" "$RUNNER_TEMP/second.err"; then
+            echo "FAIL: the second run re-split the model" >&2; exit 1
+          fi
+          markers=("$MODEL_CACHE"/derived/airllm/*/.complete)
+          [ "$(stat -c %Y "${markers[0]}")" = "$(cat "$RUNNER_TEMP/split-mtime")" ] || {
+            echo "FAIL: the .complete marker changed" >&2; exit 1; }
+
+      - name: Removing the model reclaims the derived split
+        run: |
+          conda remove -n air -y qwen2.5-0.5b
+          # pre-unlink reaped the env's ref token; this explicit sweep (from base, which still has
+          # the runtime) deletes the now-unreferenced derived split -- the same manual reclaim path
+          # `cm gc` documents for pixi, run here so the assertion does not depend on the plugin's
+          # post-command hook firing for a `-n air` transaction.
+          conda run -n base cm gc "$(conda info --base)/envs/air"
+          shopt -s nullglob
+          left=("$MODEL_CACHE"/derived/airllm/*)
+          if [ "${#left[@]}" -ne 0 ]; then
+            echo "FAIL: derived layer shards survived removal: ${left[*]}" >&2; exit 1
+          fi
+
   mlx-e2e:
     name: MLX inference (osx-arm64)
     permissions:

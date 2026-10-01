@@ -33,7 +33,10 @@ def build_recipes() -> ModuleType:
         ("llamacpp-engine", [({"ecosystem": ["main"]}, False)]),
         (
             "qwen2.5-0.5b",
-            [({"format": ["gguf", "mlx"]}, False), ({"format": ["gptq"]}, True)],
+            [
+                ({"format": ["gguf", "mlx", "safetensors"]}, False),
+                ({"format": ["gptq"]}, True),
+            ],
         ),
         (
             "qwen2.5-7b",
@@ -45,6 +48,11 @@ def build_recipes() -> ModuleType:
         ),
         ("whispercpp-engine", [(None, False)]),
         ("vllm-engine", [(None, True)]),
+        ("airllm", [(None, False)]),
+        ("conda-model-airllm", [(None, False)]),
+        ("airllm-engine", [(None, False)]),
+        ("tinyllama-1.1b", [(None, False)]),
+        ("llama-3.3-70b", [(None, False)]),
     ],
 )
 def test_build_recipe_tests_every_cpu_variant(
@@ -100,5 +108,45 @@ def test_build_omits_unavailable_cuda_vllm(
 
     assert not build_recipes._include("vllm-engine")
     assert build_recipes._build_jobs("qwen2.5-0.5b", "main") == (
-        ({"format": ["gguf", "mlx"]}, False),
+        ({"format": ["gguf", "mlx", "safetensors"]}, False),
     )
+
+
+@pytest.mark.parametrize(
+    "platform,machine,expected",
+    [
+        ("linux", "x86_64", True),
+        ("darwin", "arm64", True),
+        ("linux", "aarch64", False),
+        ("darwin", "x86_64", False),
+        ("win32", "AMD64", False),
+    ],
+)
+@pytest.mark.parametrize(
+    "recipe", ["airllm", "conda-model-airllm", "airllm-engine", "tinyllama-1.1b"]
+)
+def test_build_airllm_only_on_linux_64_and_osx_arm64(
+    recipe: str,
+    platform: str,
+    machine: str,
+    expected: bool,
+    build_recipes: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(build_recipes.sys, "platform", platform)
+    monkeypatch.setattr(build_recipes.platform, "machine", lambda: machine)
+
+    assert build_recipes._include(recipe) is expected
+
+
+def test_airllm_builds_before_the_models_that_depend_on_it(
+    build_recipes: ModuleType,
+) -> None:
+    order = list(build_recipes.BASE_RECIPES)
+
+    assert order.index("conda-model-runtime") < order.index("conda-model-airllm")
+    assert order.index("airllm") < order.index("conda-model-airllm")
+    assert order.index("conda-model-airllm") < order.index("airllm-engine")
+    assert order.index("airllm-engine") < order.index("model-format")
+    assert order.index("airllm-engine") < order.index("qwen2.5-0.5b")
+    assert order.index("airllm-engine") < order.index("tinyllama-1.1b")

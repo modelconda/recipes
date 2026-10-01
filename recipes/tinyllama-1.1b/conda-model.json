@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "model_id": "tinyllama-1.1b",
+  "format": "safetensors",
+  "quant": "bf16",
+  "engine": "airllm-engine",
+  "task": "text-generation",
+  "license": "Apache-2.0",
+  "source_revision": "fe8a4ea1ffedaf415f4da2f062534de366a451e6",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "model.safetensors",
+      "source_url": "https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/resolve/fe8a4ea1ffedaf415f4da2f062534de366a451e6/model.safetensors",
+      "source_sha256": "6e6001da2106d4757498752a021df6c2bdc332c650aae4bae6b0c004dcf14933",
+      "size_bytes": 2200119864
+    },
+    {
+      "filename": "config.json",
+      "source_url": "https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/resolve/fe8a4ea1ffedaf415f4da2f062534de366a451e6/config.json",
+      "source_sha256": "486bedda3a6988332e60d9638a09ca4b260d34ebcf1b19e22cf3b140b63d8fe9",
+      "size_bytes": 608
+    },
+    {
+      "filename": "generation_config.json",
+      "source_url": "https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/resolve/fe8a4ea1ffedaf415f4da2f062534de366a451e6/generation_config.json",
+      "source_sha256": "18046d04f5bd8b4998095ecabdd17a1bf0053d9acdccead4a05be4a3575f3c5c",
+      "size_bytes": 124
+    },
+    {
+      "filename": "special_tokens_map.json",
+      "source_url": "https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/resolve/fe8a4ea1ffedaf415f4da2f062534de366a451e6/special_tokens_map.json",
+      "source_sha256": "82d96d7a9e6ced037f12394b7ea6a5b02e6ca87e0d11edaa8d60d9be857ce7db",
+      "size_bytes": 551
+    },
+    {
+      "filename": "tokenizer.json",
+      "source_url": "https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/resolve/fe8a4ea1ffedaf415f4da2f062534de366a451e6/tokenizer.json",
+      "source_sha256": "bcd04f0eadf90287bd26e1a183ac487d8a141b09b06aecb7725bbdd343640f2e",
+      "size_bytes": 1842767
+    },
+    {
+      "filename": "tokenizer.model",
+      "source_url": "https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/resolve/fe8a4ea1ffedaf415f4da2f062534de366a451e6/tokenizer.model",
+      "source_sha256": "9e556afd44213b6bd1be2b850ebbbd98f5481437a8021afaf58ee7fb1818d347",
+      "size_bytes": 499723
+    },
+    {
+      "filename": "tokenizer_config.json",
+      "source_url": "https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0/resolve/fe8a4ea1ffedaf415f4da2f062534de366a451e6/tokenizer_config.json",
+      "source_sha256": "7b41ba7d0eb91e77914ca3dafde559ea3e19878769b7e68409e89bed5222e77a",
+      "size_bytes": 1289
+    }
+  ]
+}

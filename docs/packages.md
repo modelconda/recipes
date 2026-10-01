@@ -44,6 +44,7 @@ validates that choice and may select only a platform or accelerator build within
 | `onnx-engine` | ONNX → `onnxruntime` | `__cuda` picks `h_cuda_*` vs `h_cpu_*` build | all | A hardware *axis* on the engine — the higher build number prefers CUDA when its runtime is compatible, otherwise CPU remains available. |
 | `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon (`mlx-lm` is `osx-arm64`-only on both channels). |
 | `vllm-engine` | GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64`, Python 3.11/3.12 | Requires a CUDA build of vLLM from the channel's ecosystem. Other platforms and GPU-less hosts cannot install this engine. NVIDIA execution is not verified in this POC. |
+| `airllm-engine` | safetensors → `conda-model-airllm` → `airllm` (+ `pytorch`; `mlx`, `psutil` on osx-arm64) | none on the engine; each model declares a **per-layer** `__gpu_mem` floor | `linux-64`, `osx-arm64` | Layer-streaming inference: a model too large for the GPU still runs, one decoder layer at a time. `run` only (no `chat`/`serve`): per-token time ≈ model bytes ÷ disk bandwidth. A per-subdir dependency bundle with no code of its own; the `conda-model-airllm` adapter it depends on does the run. The first run splits the checkpoint into shared, refcounted layer shards in the cache. AirLLM on macOS always uses its Llama-only MLX class. NVIDIA execution is not verified in this POC. |
 | `whispercpp-engine` | ggml → `whisper.cpp` | none | all | `whisper.cpp` is on both channels for **every** target subdir, including `win-64` — no Windows gap here. |
 
 ## Models
@@ -70,20 +71,21 @@ feature, so a bare classic solve can pick MLX over the higher GGUF tier.
 
 | Package | Family | Build variants | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|---|
-| `qwen2.5-0.5b` | Qwen | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*`, `gptq_int4_*` | — | all | The reference bare model: three formats + a format-scoped quant axis. |
+| `qwen2.5-0.5b` | Qwen | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*`, `gptq_int4_*`, `safetensors_bf16_*` (linux-64) | — | all | The reference bare model: four formats + a format-scoped quant axis. Its AirLLM build (`Qwen/Qwen2.5-0.5B-Instruct`) is the one CI actually runs through layer streaming on CPU. |
 | `gemma-2-2b` | Google | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 4 GB | all | A second vendor, runnable, with the standard gguf×2 + mlx matrix. |
 | `phi-3.5-mini` | Microsoft | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 4 GB | all | A third vendor. |
 | `mistral-7b` | Mistral | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 8 GB | all | A fourth vendor. |
 | `llama-3.1-8b` | Meta | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*`, `gptq_int4_*` | 8 GB gguf / 16 GB gptq | all | The mid-size centerpiece; also carries the vLLM/GPTQ refusal path. |
 | `ling-mini-2.0` | inclusionAI | `gguf_iq2xs_*` | 8 GB | all | Engine-version-floor hero: its `bailingmoe2` arch needs `llama.cpp >=0.0.6872`. Single-quant (no MLX/GPTQ conversion of this new MoE upstream). |
 | `qwen2.5-7b` | Qwen | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*`, `gptq_int4_*` | 8 GB gguf / 16 GB gptq | all | **Format collapse + refusal.** GGUF preferred (llama.cpp, every OS). `[build=gptq_*]` selects vLLM and **refuses off a CUDA box** (`vllm-engine` → `__cuda >=12`). |
+| `tinyllama-1.1b` | TinyLlama | `safetensors_bf16_*` (AirLLM) | 2 GB (per layer) | linux-64, osx-arm64 | **The runnable AirLLM example.** A small Llama checkpoint streamed layer-by-layer, so it fits on a laptop: ~2.2 GB of weights plus ~2.2 GB for the one-time layer split. `conda install tinyllama-1.1b` then `conda model run tinyllama-1.1b "…"`. |
 
 **Memory-gradient / refusal set** — full fetch metadata, but the demo is the *solve*, not the download:
 
 | Package | Family | Build variants | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|---|
 | `gemma-2-27b` | Google | `gguf_q4km_*` (default), `gguf_q80_*`, `mlx_4bit_*` | 32 GB | all | Refused on a typical laptop by the `__gpu_mem` floor (powers `report-writer`). |
-| `llama-3.3-70b` | Meta | `gguf_q4km_*` (default), `gguf_q5ks_*`, `mlx_4bit_*` | 48 GB | all | A higher floor — memory is the sole discriminator. High quant is single-file **Q5_K_S** (Q8_0 is sharded upstream). |
+| `llama-3.3-70b` | Meta | `gguf_q4km_*` (default), `gguf_q5ks_*`, `mlx_4bit_*`, `safetensors_bf16_*` (linux-64, osx-arm64) | 48 GB gguf/mlx / 4 GB safetensors | all | A higher floor — memory is the sole discriminator. High quant is single-file **Q5_K_S** (Q8_0 is sharded upstream). **The AirLLM thesis:** on a 4 GB GPU `[build=gguf_*]` is refused while `[build=safetensors_*]` installs (≈141 GB of pinned bf16 shards, streamed per layer). Its weights come from `unsloth/Llama-3.3-70B-Instruct`, an ungated third-party mirror of the Meta checkpoint (the same precedent as the `bartowski` GGUF), pinned by revision and per-file sha256. Never downloaded in CI. |
 
 **Second engine, non-text modalities, and solve-only:**
 
@@ -97,7 +99,7 @@ feature, so a bare classic solve can pick MLX over the higher GGUF tier.
 ## The format mutex is opt-in
 
 `model-format` is an environment-wide weight-format mutex (one build per format:
-`gguf`/`mlx`/`gptq`/`onnx`/`ggml`; at most one installs per env). Models now `run_constrained` it —
+`gguf`/`mlx`/`gptq`/`onnx`/`ggml`/`safetensors`; at most one installs per env). Models now `run_constrained` it —
 they do **not** require it. A bare install allows different-format models whose runtime dependencies
 are compatible, such as an MLX model and a GGUF model on the same Mac. The mutex applies
 only when `model-format` is **explicitly present** in the solve: named on the command line, forced
@@ -147,6 +149,8 @@ The case Ollama structurally can't serve: a distributable tool that **depends on
 | `conda-model-runtime` | `noarch: python` | The manager-neutral fetch mechanism (`ensure_weights`) and `cm` CLI. Every engine depends on it, so it is the single revert seam for the forward-compat story. |
 | `conda-model-plugin` | `noarch: python` | Optional enhancement: adds the `__gpu_mem` VRAM gate and the `conda model run/search/serve/…` verbs. Not required — everything works on stock conda without it. |
 | `model-format` | `noarch: generic` | The opt-in weight-format mutex metapackage (see above). |
+| `conda-model-airllm` | `noarch: python` | The AirLLM adapter, installed only into environments with an AirLLM model (via `airllm-engine`). Its `conda-model-airllm run` console script is the whole contract with the runtime: it prepares the shared layer shards (lock, `.complete` marker, disk preflight, refcount token), draws the AirLLM status line, and generates in one process. Neither the runtime nor conda `base` carries AirLLM code. |
+| `airllm` | `noarch: python` | AirLLM 4.0.0 built from the pinned PyPI sdist. Every dependency (`pytorch`, `transformers`, `accelerate`, …) resolves from the channel's own ecosystem; optional extras (`bitsandbytes`, `flash-attn`) are deliberately absent. |
 
 ---
 

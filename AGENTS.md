@@ -63,11 +63,14 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
   counter. The build number is `rebuild + format_tier(+1000) + quant_tier(+100)`, and the build
   string embeds it, so a bump shifts every variant (e.g. `gguf_q4km_<hash>_1111` → `_1112`).
 - **Engine / runtime / app recipes** (`llamacpp-engine`, `conda-model-runtime`, `mlx-engine`,
-  `vllm-engine`, `conda-model-plugin`, `doc-summarizer`, …): bump `build.number` **and** the
-  `build.string` token that encodes it (`h4` → `h5`, `py_4` → `py_5`).
+  `vllm-engine`, `conda-model-plugin`, `conda-model-airllm`, `airllm-engine`, `doc-summarizer`,
+  …): bump `build.number` **and** the `build.string` token that encodes it (`h4` → `h5`,
+  `py_4` → `py_5`).
 - **Propagate:** when you bump a package, update every recipe that pins that package's exact
   build (`conda-model-runtime 0.1.0 py_5`, `llamacpp-engine 0.3.0 h5`) and bump those recipes
-  too. Wildcard pins (`qwen2.5-0.5b 1.0.0 gguf_q4km_*`) need no change.
+  too. Wildcard pins (`qwen2.5-0.5b 1.0.0 gguf_q4km_*`) need no change. The AirLLM chain is
+  runtime → `conda-model-airllm` (pins `conda-model-runtime 0.1.0 py_N`) → `airllm-engine` (pins
+  `conda-model-airllm 0.1.0 py_N`) → the AirLLM model builds (pin `airllm-engine 0.1.0 hN`).
 - **Update hardcoded expectations:** `scripts/test_recipes.py` and `README.md` assert concrete
   build numbers/strings; update them to the new rendered values in the same commit.
 

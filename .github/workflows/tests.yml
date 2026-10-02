@@ -99,6 +99,23 @@ jobs:
         run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10 --solver classic
       - name: Test on Python 3.14 with libmamba
         run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14 --solver libmamba
+
+  # The conda-forge channel builds from the same recipe tree into ./channel-forge and never reads
+  # ./channel, so it runs in parallel with `packages` instead of after it.
+  packages-forge:
+    name: Recipe packages conda-forge (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        with:
+          environments: package
       - name: Build conda-forge channel
         run: pixi run --locked --environment package build-forge-channel
       - name: Test conda-forge channel on Python 3.14 with libmamba

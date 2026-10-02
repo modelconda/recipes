@@ -14,6 +14,7 @@ Solver differences the tests account for:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,6 +97,39 @@ def _assert_format_variants(channel: Path) -> None:
     assert gguf_q4km[0]["build_number"] >= 1000, gguf_q4km
 
 
+# Every dry-run solve, as (seconds, description); reported slowest-first when the script exits.
+_SOLVE_TIMINGS: list[tuple[float, str]] = []
+_SLOWEST_REPORTED = 15
+
+
+def _log(message: str) -> None:
+    """Progress on stderr. Solves capture conda's output, so without this a slow solve is silent."""
+    print(f"[test_recipes] {message}", file=sys.stderr, flush=True)
+
+
+@contextlib.contextmanager
+def _phase(name: str):
+    """Log a check phase's start and its wall time, also when it fails."""
+    started = time.monotonic()
+    _log(f"{name} ...")
+    try:
+        yield
+    finally:
+        _log(f"{name} took {time.monotonic() - started:.1f}s")
+
+
+def _report_slowest_solves() -> None:
+    if not _SOLVE_TIMINGS:
+        return
+    total = sum(seconds for seconds, _ in _SOLVE_TIMINGS)
+    _log(
+        f"{len(_SOLVE_TIMINGS)} dry-run solves took {total:.1f}s; "
+        f"slowest {min(_SLOWEST_REPORTED, len(_SOLVE_TIMINGS))}:"
+    )
+    for seconds, label in sorted(_SOLVE_TIMINGS, reverse=True)[:_SLOWEST_REPORTED]:
+        _log(f"  {seconds:8.1f}s  {label}")
+
+
 def _dry_run_link_records(
     conda: str,
     channel: Path,
@@ -104,31 +139,43 @@ def _dry_run_link_records(
     env: dict[str, str] | None = None,
 ) -> dict[str, dict]:
     """Return planned package records for a new environment without installing."""
+    label = " ".join(
+        [solver, f"python={python}", *specs]
+        + [f"{name}={value!r}" for name, value in sorted((env or {}).items())]
+    )
+    started = time.monotonic()
+    outcome = "failed"
     with tempfile.TemporaryDirectory(prefix="conda-model-solve-") as temporary:
-        result = subprocess.run(
-            [
-                conda,
-                "create",
-                "--dry-run",
-                "--json",
-                "--solver",
-                solver,
-                "--prefix",
-                str(Path(temporary) / "env"),
-                "--override-channels",
-                "-c",
-                channel.as_uri(),
-                "-c",
-                RUNTIME_CHANNEL,
-                f"python={python}",
-                *specs,
-            ],
-            cwd=ROOT,
-            env={**os.environ, **(env or {})},
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+        try:
+            result = subprocess.run(
+                [
+                    conda,
+                    "create",
+                    "--dry-run",
+                    "--json",
+                    "--solver",
+                    solver,
+                    "--prefix",
+                    str(Path(temporary) / "env"),
+                    "--override-channels",
+                    "-c",
+                    channel.as_uri(),
+                    "-c",
+                    RUNTIME_CHANNEL,
+                    f"python={python}",
+                    *specs,
+                ],
+                cwd=ROOT,
+                env={**os.environ, **(env or {})},
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            outcome = "solved"
+        finally:
+            elapsed = time.monotonic() - started
+            _SOLVE_TIMINGS.append((elapsed, label))
+            _log(f"solve {outcome} in {elapsed:.1f}s: {label}")
     plan = json.loads(result.stdout)
     link = plan.get("actions", {}).get("LINK", [])
     return {record["name"]: record for record in link}
@@ -1060,18 +1107,26 @@ def main(argv: list[str] | None = None) -> int:
     if not conda:
         raise RuntimeError("conda is required to test recipes")
 
+    _log(f"ecosystem={args.ecosystem} solver={args.solver} python={args.python}")
     _assert_format_variants(channel)
-    _assert_platform_default(conda, channel, python=args.python, solver=args.solver)
-    _assert_format_mutex(conda, channel, python=args.python, solver=args.solver)
+    solving = {"python": args.python, "solver": args.solver}
+    with _phase("platform default"):
+        _assert_platform_default(conda, channel, **solving)
+    with _phase("format mutex"):
+        _assert_format_mutex(conda, channel, **solving)
 
     _assert_model_format_enum(channel)
     _assert_roster_repodata(channel)
     _assert_qwen7b_collapse(channel)
     _assert_airllm_repodata(channel)
-    _assert_roster_solves(conda, channel, python=args.python, solver=args.solver)
-    _assert_airllm_solves(conda, channel, python=args.python, solver=args.solver)
-    _assert_engine_variants(conda, channel, python=args.python, solver=args.solver)
+    with _phase("roster solves"):
+        _assert_roster_solves(conda, channel, **solving)
+    with _phase("airllm solves"):
+        _assert_airllm_solves(conda, channel, **solving)
+    with _phase("engine variants"):
+        _assert_engine_variants(conda, channel, **solving)
 
+    _log("installed-environment checks ...")
     with tempfile.TemporaryDirectory(prefix="conda-model-recipes-") as temporary:
         prefix = Path(temporary) / "env"
         env = os.environ.copy()
@@ -1386,4 +1441,7 @@ _write_ownership_receipt(
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    finally:
+        _report_slowest_solves()

@@ -285,6 +285,152 @@ jobs:
             echo "FAIL: derived layer shards survived removal: ${left[*]}" >&2; exit 1
           fi
 
+  laya-cpu:
+    # The interim Laya decision engine on a GPU-less linux-64 runner: install laya-en-421m (default
+    # build), fetch its 843 MB checkpoint, answer the golden probe through `cm decide` and through
+    # `cm serve`'s /v1/systemone, then remove it and check that nothing is left behind.
+    name: laya-cpu (linux-64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CONDA_MODEL_NO_VRAM_GATE: "1"
+      CONDA_MODEL_NO_PREFETCH: "1"
+      # Deliberately NO CONDA_MODEL_CACHE: GC never sweeps an explicit override, and this job asserts
+      # the weights are reclaimed. The default cache is <conda-root>/conda-model-cache.
+      GOLDEN_STATE: "Customer: I was charged twice for my order and nobody answers the phone."
+      # Preflight (CPU, laya 0.3.23, transformers 5.17): billing at p=0.981.
+      GOLDEN_MIN_P: "0.90"
+      PORT: "8765"
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up conda (base env, Python 3.13)
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-update-conda: true
+          python-version: "3.13"
+          activate-environment: base
+
+      - name: Accept Anaconda channel Terms of Service
+        run: |
+          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+
+      - name: Build the canonical recipe channel
+        run: |
+          conda install -n base --yes --override-channels -c defaults \
+            "conda-build>=26.7,<27" "conda-index>=0.12,<0.13"
+          python scripts/build_recipes.py
+
+      - name: Install the plugin into base
+        run: |
+          conda install -n base -c ./channel -c defaults --override-channels -y conda-model-plugin
+          conda model --help
+          echo "MODEL_CACHE=$(conda info --base)/conda-model-cache" >> "$GITHUB_ENV"
+
+      - name: Install laya-en-421m (the default build is the interim laya build)
+        run: |
+          conda create -n decide -y python=3.13
+          conda install -n decide -c ./channel -c defaults --override-channels -y laya-en-421m
+          conda list -n decide laya-en-421m | grep -q laya_f16_
+          conda list -n decide laya-engine | grep -q laya-engine
+          if conda list -n decide | grep -qE '^(llamacpp-engine|airllm-engine) '; then
+            echo "FAIL: a decision model pulled another engine" >&2; exit 1
+          fi
+
+      - name: Restore weight cache
+        id: weights
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.MODEL_CACHE }}
+          key: weights-laya-en-421m-${{ runner.os }}-${{ hashFiles('recipes/laya-en-421m/conda-model.json') }}
+
+      - name: Fetch + verify weights (fail loudly)
+        run: conda run --no-capture-output -n decide cm fetch laya-en-421m
+
+      - name: Save weight cache
+        # Saved right after the fetch: the job ends by removing the model, which GCs the blobs.
+        if: steps.weights.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.MODEL_CACHE }}
+          key: ${{ steps.weights.outputs.cache-primary-key }}
+
+      - name: cm decide answers the golden probe
+        timeout-minutes: 15
+        run: |
+          conda run --no-capture-output -n decide cm decide laya-en-421m "$GOLDEN_STATE" \
+            --choice department=billing,technical,shipping
+          conda run -n decide cm decide laya-en-421m "$GOLDEN_STATE" \
+            --choice department=billing,technical,shipping --json > "$RUNNER_TEMP/decide.json"
+          python - "$RUNNER_TEMP/decide.json" <<'EOF'
+          import json, os, sys
+          answer = json.load(open(sys.argv[1]))["answers"]["department"]
+          print(answer)
+          assert answer["choice"] == "billing", answer
+          assert answer["probabilities"]["billing"] >= float(os.environ["GOLDEN_MIN_P"]), answer
+          EOF
+
+      - name: cm serve answers the same probe over /v1/systemone
+        timeout-minutes: 15
+        run: |
+          # setsid: one process group for cm and the adapter it hands off to, so the kill below
+          # reaches the uvicorn server too (a TERM to `cm` alone would orphan it).
+          setsid conda run --no-capture-output -n decide cm serve laya-en-421m --port "$PORT" \
+            > "$RUNNER_TEMP/serve.log" 2>&1 &
+          server=$!
+          for _ in $(seq 1 180); do
+            curl -sf "http://127.0.0.1:$PORT/health" >/dev/null && break
+            kill -0 "$server" 2>/dev/null || { cat "$RUNNER_TEMP/serve.log"; exit 1; }
+            sleep 1
+          done
+          curl -sf "http://127.0.0.1:$PORT/health"
+          body=$(python -c 'import json, os; print(json.dumps({"state": os.environ["GOLDEN_STATE"], "questions": {"department": {"type": "choice", "instructions": "department", "criteria": ["billing", "technical", "shipping"]}}}))')
+          curl -sf -X POST -H 'Content-Type: application/json' -d "$body" \
+            "http://127.0.0.1:$PORT/v1/systemone" > "$RUNNER_TEMP/serve.json"
+          # A well-formed request naming another Laya checkpoint must be refused by the pin, not by
+          # body parsing: send real JSON and check the refusal's own message, not just the 422.
+          status=$(curl -s -o "$RUNNER_TEMP/refused.json" -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' \
+            -d '{"model": "multilingual", "state": "x", "questions": {"q": {"type": "noul", "instructions": "x"}}}' \
+            "http://127.0.0.1:$PORT/v1/systemone")
+          # The adapter turns SIGTERM into a clean exit that removes its temp checkpoint tree.
+          pgid=$(ps -o pgid= -p "$(pgrep -f 'conda-model-laya serve' | head -1)" | tr -d ' ')
+          kill -TERM -- "-$pgid"
+          wait "$server" || true
+          cat "$RUNNER_TEMP/serve.log"
+          [ "$status" = 422 ] || { echo "FAIL: another checkpoint was not refused ($status)" >&2; exit 1; }
+          grep -q "is not available: this server runs only the English Laya checkpoint" \
+            "$RUNNER_TEMP/refused.json" || {
+            echo "FAIL: the 422 was not the pinned-checkpoint refusal:" >&2
+            cat "$RUNNER_TEMP/refused.json" >&2; exit 1; }
+          python - "$RUNNER_TEMP/serve.json" <<'EOF'
+          import json, os, sys
+          response = json.load(open(sys.argv[1]))
+          answer = response["answers"]["department"]
+          print(answer, response.get("routing"))
+          assert answer["choice"] == "billing", answer
+          assert answer["probabilities"]["billing"] >= float(os.environ["GOLDEN_MIN_P"]), answer
+          assert response["routing"]["model"] == "english", response["routing"]
+          EOF
+
+      - name: Removing the model leaves no temp trees and no orphaned weights
+        run: |
+          conda remove -n decide -y laya-en-421m
+          conda run -n base cm gc "$(conda info --base)/envs/decide"
+          shopt -s nullglob
+          trees=("${TMPDIR:-/tmp}"/conda-model-laya-*)
+          if [ "${#trees[@]}" -ne 0 ]; then
+            echo "FAIL: temp checkpoint trees survived: ${trees[*]}" >&2; exit 1
+          fi
+          blobs=("$MODEL_CACHE"/891102d372688fc2a094dac56a384bc537b87c63f21f9f3dac0be2b7cbc8d86c*)
+          if [ "${#blobs[@]}" -ne 0 ]; then
+            echo "FAIL: the checkpoint survived GC: ${blobs[*]}" >&2; exit 1
+          fi
+
   mlx-e2e:
     name: MLX inference (osx-arm64)
     permissions:

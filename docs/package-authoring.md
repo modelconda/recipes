@@ -147,6 +147,23 @@ Each format or quantization is another build of the same model package, with its
 pointer, build string, digest, and size. It must not download the
 weight while building the conda package.
 
+Two optional pointer fields serve engines that need more than a flat directory. Neither requires a
+schema bump: the validator keeps unknown keys, and checks these two whenever they are present.
+
+- **`layout`**: a map from a declared `filename` to a relative POSIX subpath of one or two
+  components. Use it when the engine loads a nested checkpoint tree. Filenames stay single path
+  components and weights are still materialized flat; only the engine adapter reads the map, to
+  arrange the files in a temp directory of its own. `laya-en-421m` maps
+  `tokenizer.json` → `tokenizer/tokenizer.json`, `tokenizer_config.json` →
+  `tokenizer/tokenizer_config.json`, and `config.json` → `encoder/config.json`. Each value must
+  pass the same path-component rules as a filename. Two files may not share a path, and a file's
+  path may not double as a directory.
+- **`interface`**: the request/response contract the model serves, e.g. `"systemone/v1"` for a
+  decision model. It is informational, and must be a non-empty string when present.
+
+A pointer whose format a Python engine loads (`safetensors`, `laya`) may never declare a `.py`
+file, even when the upstream repository ships helper scripts next to the weights.
+
 The model license is a separate immutable recipe source. Conda-build verifies its SHA-256 digest,
 the build checks its exact size, and the resulting package carries it under `info/licenses/`.
 
@@ -162,6 +179,75 @@ An engine package declares the real runtime it delegates to and depends on `cond
 Keep engine choice explicit in the model pointer. Hardware metadata may refuse a declared engine, but
 must not select another one. Every executable path must go through the runtime's prefix resolver so
 the same dispatch works in POSIX `bin`, Windows `Library/bin`, and Windows `Scripts` layouts.
+
+Name an engine after the runtime it wraps (`llamacpp-engine`, `airllm-engine`), never after a task.
+One engine can serve several tasks: `llamacpp-engine` already serves text generation, vision and
+embeddings. The task lives in the pointer's `task` field and in the CLI and serve contract, both of
+which we own.
+
+### Interim and standard engines
+
+A **standard engine** wraps a general runtime from the ecosystem (`llama.cpp`, vLLM, MLX) that
+supports many models. An **interim engine** wraps a model author's reference runtime. It lets a new
+model class ship before any standard runtime supports it. The policy for when to add one is in
+[AGENTS.md](https://github.com/modelconda/recipes/blob/main/AGENTS.md#interim-engines-ship-early-models-now-swap-to-a-standard-engine-later).
+This section covers the lifecycle.
+
+```text
+new model (reference code only)
+  → interim engine:  <runtime> library → conda-model-<runtime> adapter → <runtime>-engine
+  → a standard runtime supports the model in a tagged release on defaults/pkgs/main or conda-forge
+  → the same model package gains builds on the standard engine (explicit-only)
+  → parity probe passes → standard builds take the default format tier
+  → interim engine deprecated: still installable, no new models
+```
+
+**1. Package the reference runtime.** Follow the AirLLM layout:
+
+- **The library recipe** (`recipes/airllm`): `noarch: python`, built from a pinned PyPI sdist or a
+  tagged source release. It carries only the core dependencies, never optional extras.
+- **The adapter** (`recipes/conda-model-airllm`, source under `engines/airllm/`): a `noarch: python`
+  package whose console script is the whole contract with the runtime. The runtime finds the script
+  with its prefix resolver and hands off to it. It never imports the reference runtime itself.
+- **The engine** (`recipes/airllm-engine`): a dependency bundle with no code of its own. Build it per
+  subdir only when it needs platform-specific dependencies.
+
+The first interim engine, `laya-engine` (`recipes/laya` → `recipes/conda-model-laya` from
+`engines/laya/` → `recipes/laya-engine`), is the worked example for a non-text task. Its model,
+`laya-en-421m`, uses the `laya` format token, a `layout` map for the nested checkpoint tree, and
+the `decision` task with its own `decide` verb and `/v1/systemone` serve contract.
+
+Before writing any recipe, check every dependency on both ecosystems for each target subdir with
+`conda search --platform <subdir>`. Confirm that the PyPI name is really the model author's project.
+
+**2. Publish the model.** The model recipe uses the variant-matrix layout every model uses. Its
+interim build has its own format token, a pointer naming the interim engine, and the usual pinned
+revision and per-file digests. If the interim build is the only build, it can take the default
+format tier (+1000).
+
+**3. Wait for a release, not a pull request.** The swap starts only when the standard runtime's
+support is in a tagged release published on `defaults`/`pkgs/main` (for `./channel`) or `conda-forge`
+(for `./channel-forge`). An open or merged upstream PR is a signal to prepare, not to build. Never
+build the standard runtime from a branch or pull it from a third channel.
+
+**4. Add standard builds to the same model package.** Add format variants (for example
+`gguf_q8_*` and `gguf_q4km_*`) with their own pointers naming the standard engine. If the
+architecture needs a newer runtime than the engine pins, add a runtime version floor to those builds
+(the `ling-mini-2.0` precedent). Then bump `rebuild`. Keep the package name and version. Change the
+version only if the upstream weights change.
+
+**5. Gate the default on parity.** The new builds stay explicit-only until a fixed probe set returns
+the same answers from both builds, within a tolerance stated in the recipe or docs. Quantized builds
+won't reproduce probabilities exactly, so state what "the same" means: the same top answer, or a
+maximum probability difference. Once parity holds, move the default format tier to the standard
+builds and bump `rebuild` again. An unpinned `conda update` then moves environments onto the standard
+engine. Say so in the release notes. Users who pinned the interim build keep it.
+
+**6. Deprecate the interim engine.** Mark it deprecated in `docs/packages.md`. Leave it and its model
+builds in the channel, and add no new models to it. Remove it only in a deliberate, announced cleanup.
+
+The user-facing contract (task, CLI verbs, serve API, output shape) must not change at any step. If a
+swap would change it, the contract was tied to the engine and needs fixing first.
 
 ## Legacy teaching channel
 

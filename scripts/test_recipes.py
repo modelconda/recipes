@@ -855,20 +855,27 @@ def _assert_engine_variants(
 
     # Defaults CUDA vLLM supports linux-64. Overrides prove solving, not execution.
     if _host_subdir() == "linux-64":
-        for model in ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b"):
+        assert (
+            "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda5")]["depends"]
+        ), engines
+        models = ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b")
+        # Classic needs 40-70 minutes per model to solve a mixed vLLM + llama.cpp environment
+        # (libmamba: ~2s), and that solve asserts nothing solver-specific. Classic keeps only
+        # the refusal, whose reason differs by solver, for one model.
+        if solver == "classic":
+            models = models[:1]
+        for model in models:
             specs = (f"{model}[build=gptq_*]", "bge-small-en")
-            mixed = _dry_run_link_records(
-                conda, channel, *specs, python="3.12", solver=solver, env=cuda_env
-            )
-            assert "vllm-engine" in mixed and "llamacpp-engine" in mixed, mixed
-            assert "model-format" not in mixed, mixed
-            runtime = mixed["vllm"]
-            assert (runtime.get("build_string") or runtime["build"]).startswith(
-                "cuda"
-            ), runtime
-            assert (
-                "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda5")]["depends"]
-            ), engines
+            if solver != "classic":
+                mixed = _dry_run_link_records(
+                    conda, channel, *specs, python="3.12", solver=solver, env=cuda_env
+                )
+                assert "vllm-engine" in mixed and "llamacpp-engine" in mixed, mixed
+                assert "model-format" not in mixed, mixed
+                runtime = mixed["vllm"]
+                assert (runtime.get("build_string") or runtime["build"]).startswith(
+                    "cuda"
+                ), runtime
             assert _solve_fails(
                 conda,
                 channel,

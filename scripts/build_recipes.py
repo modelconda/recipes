@@ -40,6 +40,10 @@ BASE_RECIPES = (
     "airllm",
     "conda-model-airllm",
     "airllm-engine",
+    # Laya (interim decision engine, same layout): library, our adapter, then the engine contract
+    "laya",
+    "conda-model-laya",
+    "laya-engine",
     # Format mutex metapackage
     "model-format",
     # Models (bare names; format/quant are build-string variants)
@@ -57,6 +61,7 @@ BASE_RECIPES = (
     "bge-small-en",
     "phi-3-mini",
     "whisper-base-en",
+    "laya-en-421m",
     # Consumer apps
     "doc-summarizer",
     "notes-qa",

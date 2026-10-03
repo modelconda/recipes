@@ -92,3 +92,74 @@ def test_solve_fails_requires_expected_solver_error(
     assert command[-2:] == list(arguments[-2:])
     assert kwargs["env"]["CONDA_OVERRIDE_GPU_MEM"] == "24"
     assert kwargs["env"]["RECIPE_SOLVE_INHERITED"] == "present"
+
+
+def _laya_link(channel: Path, runtime: str, **override: str) -> list[dict]:
+    names = {
+        **dict.fromkeys(
+            ("laya-engine", "conda-model-laya", "laya", "conda-model-runtime"),
+            channel.as_uri(),
+        ),
+        **dict.fromkeys(
+            (
+                "pytorch",
+                "transformers",
+                "safetensors",
+                "huggingface_hub",
+                "fastapi",
+                "uvicorn",
+            ),
+            runtime,
+        ),
+        **override,
+    }
+    return [
+        {
+            "name": "laya-en-421m",
+            "build": "laya_f16_891102d_1100",
+            "base_url": channel.as_uri(),
+        },
+        *({"name": name, "build": "0", "base_url": url} for name, url in names.items()),
+    ]
+
+
+@pytest.mark.parametrize(
+    "override,ok",
+    [
+        ({}, True),
+        ({"pytorch": "https://conda.anaconda.org/third-party"}, False),
+        ({"laya": "https://conda.anaconda.org/conda-forge"}, False),
+        ({"airllm-engine": "file:///channel"}, False),
+    ],
+    ids=["ecosystem-only", "third-channel-torch", "laya-from-runtime", "airllm"],
+)
+def test_laya_solve_requires_the_blessed_channels(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    recipe_solves: dict[str, Any],
+    override: dict,
+    ok: bool,
+) -> None:
+    channel = tmp_path / "channel"
+    runtime = recipe_solves["RUNTIME_CHANNEL"]
+    specs: list[str] = []
+
+    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        specs.append(command[-1])
+        if command[-1].endswith("[build=safetensors_*]"):
+            error = {
+                "exception_name": "LibMambaUnsatisfiableError",
+                "message": command[-1],
+            }
+            raise subprocess.CalledProcessError(1, command, output=json.dumps(error))
+        plan = {"actions": {"LINK": _laya_link(channel, runtime, **override)}}
+        return subprocess.CompletedProcess(command, 0, stdout=json.dumps(plan))
+
+    monkeypatch.setattr(subprocess, "run", run)
+    check = recipe_solves["_assert_laya_solves"]
+    if ok:
+        check("conda", channel, python="3.13", solver="libmamba")
+        assert specs == ["laya-en-421m", "laya-en-421m[build=safetensors_*]"]
+    else:
+        with pytest.raises(AssertionError):
+            check("conda", channel, python="3.13", solver="libmamba")

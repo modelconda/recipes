@@ -50,6 +50,7 @@ validates that choice and may select only a platform or accelerator build within
 | `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon (`mlx-lm` is `osx-arm64`-only on both channels). |
 | `vllm-engine` | GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64`, Python 3.11/3.12 | Requires a CUDA build of vLLM from the channel's ecosystem. Other platforms and GPU-less hosts cannot install this engine. NVIDIA execution is not verified in this POC. |
 | `airllm-engine` | safetensors → `conda-model-airllm` → `airllm` (+ `pytorch`; `mlx`, `psutil` on osx-arm64) | none on the engine; each model declares a **per-layer** `__gpu_mem` floor | `linux-64`, `osx-arm64` | Layer-streaming inference: a model too large for the GPU still runs, one decoder layer at a time. `run` only (no `chat`/`serve`): per-token time ≈ model bytes ÷ disk bandwidth. A per-subdir dependency bundle with no code of its own; the `conda-model-airllm` adapter it depends on does the run. The first run splits the checkpoint into shared, refcounted layer shards in the cache. AirLLM on macOS always uses its Llama-only MLX class. NVIDIA execution is not verified in this POC. |
+| `laya-engine` — **interim → `llamacpp-engine`** | laya → `conda-model-laya` → `laya` (+ `pytorch`) | none (CPU, MPS or CUDA through pytorch's own builds) | all | The first **interim engine** (see [package-authoring](package-authoring.md#interim-and-standard-engines)): it wraps Laya's reference runtime for the `decision` task until llama.cpp supports Laya checkpoints in a release, at which point the same model package gains GGUF builds and this engine is deprecated. `noarch: generic`, with no code of its own; the `conda-model-laya` adapter does the work. `run`/`decide` and `serve` (`/v1/systemone`, laya's own app); no `chat`. |
 | `whispercpp-engine` | ggml → `whisper.cpp` | none | all | `whisper.cpp` is on both channels for **every** target subdir, including `win-64` — no Windows gap here. |
 
 ## Models
@@ -100,6 +101,13 @@ feature, so a bare classic solve can pick MLX over the higher GGUF tier.
 | `qwen2-vl-2b` | GGUF / image-text-to-text | llamacpp | `gguf_q4km_*` | 4 GB | all | Vision on the *same* llama.cpp engine (its `llama-mtmd-cli` binary). |
 | `bge-small-en` | GGUF / embedding | llamacpp | `gguf_q4km_*` | — | all | The retrieval half of RAG — a pinned embedding model as a dependency (powers `notes-qa`). |
 | `phi-3-mini` | ONNX / text | onnx | `onnx_int4_*` | 4 GB | all | **Solve/gate-only** (empty `files[]`): it installs + resolves the ONNX engine everywhere and gates on hardware, but ships no run path (`onnxruntime-genai` is pip-only; see [AGENTS.md](https://github.com/modelconda/recipes/blob/main/AGENTS.md)). |
+
+**Decision** — System One models that read a *state* and answer typed questions (`choice`,
+`score`, `noul`) with calibrated probabilities in one forward pass; nothing is generated:
+
+| Package | Format / task | Engine | Build variants | VRAM | Platforms | Demonstrates |
+|---|---|---|---|---|---|---|
+| `laya-en-421m` | laya / decision | laya (interim) | `laya_f16_*` (default) | — | all | The English root checkpoint of `convaiinnovations/laya` (421M parameters, F16, ~843 MB). `conda model decide laya-en-421m "I was charged twice" --choice department=billing,technical,shipping` prints a table of answers; `conda model serve` exposes `/v1/systemone`. Its pointer's `layout` field arranges the flat weights into the `tokenizer/` + `encoder/` tree Laya loads. The repo's `multilingual/` and `typed-decisions/` checkpoints are different weights and will be separate packages. |
 
 ## The format mutex is opt-in
 
@@ -156,6 +164,8 @@ Ollama cannot structurally serve a distributable tool that **depends on** a mode
 | `model-format` | `noarch: generic` | The opt-in weight-format mutex metapackage (see above). |
 | `conda-model-airllm` | `noarch: python` | The AirLLM adapter, installed only into environments with an AirLLM model (via `airllm-engine`). Its `conda-model-airllm run` console script is the whole contract with the runtime: it prepares the shared layer shards (lock, `.complete` marker, disk preflight, refcount token), draws the AirLLM status line, and generates in one process. Neither the runtime nor conda `base` carries AirLLM code. |
 | `airllm` | `noarch: python` | AirLLM 4.0.0 built from the pinned PyPI sdist. Every dependency (`pytorch`, `transformers`, `accelerate`, …) resolves from the channel's own ecosystem; optional extras (`bitsandbytes`, `flash-attn`) are deliberately absent. |
+| `conda-model-laya` | `noarch: python` | The Laya adapter, installed only into environments with a Laya model (via `laya-engine`). Its `conda-model-laya decide` (request JSON on stdin, response JSON on stdout) and `conda-model-laya serve` verbs are the whole contract with the runtime. It links the verified flat weights into a private temp checkpoint tree, runs Laya hard-offline, and pins every request to the installed checkpoint. |
+| `laya` | `noarch: python` | Laya 0.3.23 built from the pinned PyPI sdist, with its core dependencies and the `serve` extra (`fastapi`, `uvicorn`), every one resolved from the channel's own ecosystem. |
 
 ---
 

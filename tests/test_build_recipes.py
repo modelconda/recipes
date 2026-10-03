@@ -150,3 +150,43 @@ def test_airllm_builds_before_the_models_that_depend_on_it(
     assert order.index("airllm-engine") < order.index("model-format")
     assert order.index("airllm-engine") < order.index("qwen2.5-0.5b")
     assert order.index("airllm-engine") < order.index("tinyllama-1.1b")
+
+
+@pytest.mark.parametrize(
+    "platform,machine",
+    [
+        ("linux", "x86_64"),
+        ("linux", "aarch64"),
+        ("darwin", "arm64"),
+        ("win32", "AMD64"),
+    ],
+)
+@pytest.mark.parametrize(
+    "recipe", ["laya", "conda-model-laya", "laya-engine", "laya-en-421m"]
+)
+def test_build_laya_on_every_subdir(
+    recipe: str,
+    platform: str,
+    machine: str,
+    build_recipes: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(build_recipes.sys, "platform", platform)
+    monkeypatch.setattr(build_recipes.platform, "machine", lambda: machine)
+
+    assert build_recipes._include(recipe)
+    assert build_recipes._build_jobs(recipe, "main") == ((None, False),)
+
+
+def test_laya_builds_before_the_model_that_depends_on_it(
+    build_recipes: ModuleType,
+) -> None:
+    order = list(build_recipes.BASE_RECIPES)
+
+    assert order.index("conda-model-runtime") < order.index("conda-model-laya")
+    assert order.index("airllm-engine") < order.index("laya")
+    assert order.index("laya") < order.index("conda-model-laya")
+    assert order.index("conda-model-laya") < order.index("laya-engine")
+    assert order.index("laya-engine") < order.index("model-format")
+    assert order.index("model-format") < order.index("laya-en-421m")
+    assert order.index("laya-en-421m") < order.index("doc-summarizer")

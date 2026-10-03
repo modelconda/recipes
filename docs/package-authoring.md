@@ -1,7 +1,7 @@
 # Package authoring
 
 The local channel is built from checked-in recipes under `recipes/`.
-[The build script](../scripts/build_recipes.py) defines the recipe order, and
+[The build script](https://github.com/modelconda/recipes/blob/main/scripts/build_recipes.py) defines the recipe order, and
 [the package catalog](packages.md) describes the models and engines.
 
 The runtime and plugin are `noarch: python` packages. Engine wrappers are metadata-only
@@ -52,10 +52,10 @@ The optional build inserts the weights recipe after the pointer recipe. Its inte
 that the package record owns the GGUF, verifies the declared size and digest, resolves it with an
 unreachable source URL, and removes the weight package without removing the pointer.
 
-The end-to-end workflow builds these same recipes on native `linux-64`, `linux-aarch64`, `osx-arm64`,
+The end-to-end workflow builds these recipes on native `linux-64`, `linux-aarch64`, `osx-arm64`,
 and `win-64` runners. It installs the recipe-built plugin and application, fetches and verifies the
 pinned Qwen weight, and runs inference through both `conda model run` and `doc-summarizer`. This is a
-local-artifact proof. Publishing and installing a canary from a remote channel remain separate
+local artifact proof. Publishing and installing a canary from a remote channel remain separate
 release gates.
 
 ## Building the standalone application
@@ -99,15 +99,15 @@ conda-model and Rattler caches under its temporary prefix, verifies package owne
 bytes, routes HTTP and HTTPS through an unreachable local proxy, changes the source URL to an
 unreachable address, and runs the first inference offline.
 
-The executable is one distribution file, not one installed file. Its first run creates the managed
+The executable is one distribution file. Its first run creates the managed
 prefix named `conda-model-doc-summarizer` in the platform user-data directory. The offline form uses
 `conda-model-doc-summarizer-offline`. Deleting only an executable leaves its prefix and model data in
 place. conda-ship 0.9.0 can also retain extracted packages in Rattler's shared cache, so deleting the
 offline prefix does not prove that every cached copy of the GGUF is gone. The current runtime has no
 uninstall command for both locations.
 
-Use the channel with stock conda or Pixi alongside its ecosystem's runtime channel — `defaults` for
-`./channel`, `conda-forge` for `./channel-forge`:
+Use the channel with stock conda or Pixi alongside its ecosystem's runtime channel: `defaults` for
+`./channel` and `conda-forge` for `./channel-forge`:
 
 ```bash
 conda create -n model-demo --override-channels -c ./channel -c defaults qwen2.5-0.5b
@@ -150,7 +150,7 @@ weight while building the conda package.
 The model license is a separate immutable recipe source. Conda-build verifies its SHA-256 digest,
 the build checks its exact size, and the resulting package carries it under `info/licenses/`.
 
-The optional weights recipe reads the same checked-in pointer instead of duplicating its metadata.
+The optional weights recipe reads the same checked-in pointer rather than duplicating its metadata.
 It disables binary relocation and prefix-file detection so conda-build never treats the GGUF as a
 relocatable executable. The immutable upstream Apache-2.0 license is included in the package. A
 public standalone release still requires the repository license tracked by issue #7 and accessible

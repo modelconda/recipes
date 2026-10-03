@@ -1,6 +1,11 @@
 # Package catalog
 
-This catalog is the roster built by the **supported path** — `recipes/` + `scripts/build_recipes.py`
+Use [the model tutorial](tutorials/first-model.md) to select a build, and
+[architecture](explanation/architecture.md#the-package-graph) to understand how
+that build selects an engine. See [commands and environments](reference/commands.md)
+for the optional plugin and plugin-free interfaces.
+
+This catalog lists the packages built by the **supported path**: `recipes/` + `scripts/build_recipes.py`
 (exercised by `.github/workflows/e2e.yml`). Every model is a **bare-named** package whose weight
 `format` and `quant` are conda-build **variants encoded in the build string** `{format}_{quant}_{hash}_{build_number}`
 and selected by MatchSpec (e.g. `qwen2.5-0.5b[build=gguf_q80_*]`). Each table carries a
@@ -10,32 +15,32 @@ The optional `qwen2.5-0.5b-weights` recipe packages the canonical GGUF only for 
 standalone POC. Normal channel builds and the catalog below are pointer-based.
 
 > The older hand-assembled channel from `scripts/build_channel.py` (format-in-name packages like
-> `qwen2.5-7b-gguf`) is legacy research material, not a supported path; it is intentionally left
+> `qwen2.5-7b-gguf`) is legacy research material rather than a supported path. It is intentionally left
 > untouched. Names below are the **new bare-model shape**.
 
 The packages fall into four layers:
 
-- [**Engines**](#engines) — pure-metadata packages that pull a real inference runtime.
-- [**Models**](#models) — a checksum-pinned weight *reference* + the engine it needs.
-- [**Consumer apps**](#consumer-apps) — tools that ship a model in their own dependency graph.
-- [**Infrastructure**](#infrastructure) — the fetch mechanism and the optional plugin.
+- [**Engines**](#engines): pure-metadata packages that pull a real inference runtime.
+- [**Models**](#models): a checksum-pinned weight *reference* plus the engine it needs.
+- [**Consumer apps**](#consumer-apps): tools that ship a model in their own dependency graph.
+- [**Infrastructure**](#infrastructure): the fetch mechanism and the optional plugin.
 
 Normal model packages do not bundle weights or vendored binaries. A model package is a small JSON
 pointer. The optional offline POC weights package is the one explicit exception. Other large
 components such as `llama.cpp`, `faiss-cpu`, `onnxruntime`, `vllm`, and `pypdf` remain ordinary
-`depends` edges resolved from the channel's ecosystem at install time — `pkgs/main` for `./channel`,
-`conda-forge` for `./channel-forge` (see [AGENTS.md](../AGENTS.md)).
+`depends` edges resolved from the channel's ecosystem at install time: `pkgs/main` for `./channel`,
+`conda-forge` for `./channel-forge` (see [AGENTS.md](https://github.com/modelconda/recipes/blob/main/AGENTS.md)).
 
 `all` below means the four target subdirs the CI matrix builds and installs: `linux-64`,
-`linux-aarch64`, `win-64`, `osx-arm64`. (Windows-ARM is a genuine gap — `pkgs/main` ships no
+`linux-aarch64`, `win-64`, `osx-arm64`. (Windows-ARM is a genuine gap. `pkgs/main` ships no
 `win-arm64` `llama.cpp`.)
 
 ---
 
 ## Engines
 
-An engine ships no code of its own — it `depends` on the real runtime (from the channel's
-ecosystem) plus `conda-model-runtime`. Each model declares its engine explicitly. The solver
+An engine wrapper `depends` on the real runtime from the channel's
+ecosystem plus `conda-model-runtime`. Each model declares its engine explicitly. The solver
 validates that choice and may select only a platform or accelerator build within the declared engine.
 
 | Package | Format → runtime | Hardware gate | Platforms | Demonstrates |
@@ -51,15 +56,15 @@ validates that choice and may select only a platform or accelerator build within
 
 A model package is a pointer: `(format, engine, checksum-pinned weight reference)`. It pulls its
 engine as a dependency; weights fetch and sha256-verify on first use. **VRAM** is the `__gpu_mem`
-floor (a `run_constrained` entry, blank = fits anywhere) — enforced only where `__gpu_mem` is
+floor (a `run_constrained` entry, blank = fits anywhere), enforced only where `__gpu_mem` is
 reported (the plugin's gate), vacuous otherwise, so it never falsely refuses under pixi/mamba.
 
 Most text-gen models publish a **matrix**: two GGUF quants, an `mlx_4bit_*` build (osx-arm64 only),
 and, for selected models on `linux-64`, a `gptq_int4_*` build using CUDA vLLM. Its defaults
 runtime currently supports Python 3.11/3.12. NVIDIA execution remains unverified.
 **Build numbers prefer `gguf_q4km_*` for these text models on every subdir.** Other MLX/GPTQ builds are selected with explicit `[build=...]` globs. Every variant is a real, checksum-pinned
-pointer — models with no upstream MLX/GPTQ conversion (and the format-locked embedding/ASR/vision
-models below) stay single-format on purpose; that non-fungibility is the demo.
+pointer. Models with no upstream MLX/GPTQ conversion, and the format-locked embedding/ASR/vision
+models below, stay single-format on purpose. That non-fungibility is the demo.
 
 Defaults are build-number preferences among candidates available to the solve. The pinned
 llama.cpp 0.3.0.10760 is included in `current_repodata.json`, so the GGUF default resolves without
@@ -94,7 +99,7 @@ feature, so a bare classic solve can pick MLX over the higher GGUF tier.
 | `whisper-base-en` | ggml / speech-to-text | whispercpp | `ggml_f16_*` | — | all | Non-text modality on identical machinery — input is an audio file. Token is `ggml` (never `ggml-whisper`: build strings can't contain `-`). |
 | `qwen2-vl-2b` | GGUF / image-text-to-text | llamacpp | `gguf_q4km_*` | 4 GB | all | Vision on the *same* llama.cpp engine (its `llama-mtmd-cli` binary). |
 | `bge-small-en` | GGUF / embedding | llamacpp | `gguf_q4km_*` | — | all | The retrieval half of RAG — a pinned embedding model as a dependency (powers `notes-qa`). |
-| `phi-3-mini` | ONNX / text | onnx | `onnx_int4_*` | 4 GB | all | **Solve/gate-only** (empty `files[]`): it installs + resolves the ONNX engine everywhere and gates on hardware, but ships no run path (`onnxruntime-genai` is pip-only; see [AGENTS.md](../AGENTS.md)). |
+| `phi-3-mini` | ONNX / text | onnx | `onnx_int4_*` | 4 GB | all | **Solve/gate-only** (empty `files[]`): it installs + resolves the ONNX engine everywhere and gates on hardware, but ships no run path (`onnxruntime-genai` is pip-only; see [AGENTS.md](https://github.com/modelconda/recipes/blob/main/AGENTS.md)). |
 
 ## The format mutex is opt-in
 
@@ -113,23 +118,23 @@ even without the format mutex.
 
 ## Consumer apps
 
-The case Ollama structurally can't serve: a distributable tool that **depends on** a model, so one
+Ollama cannot structurally serve a distributable tool that **depends on** a model, so one
 `conda install` brings the tool + its model(s) + a compatible engine in a single solve.
 
 > ### ⭐ `notes-qa` — the multi-model RAG headline
 >
-> `notes-qa` is the strongest form of the thesis. One `conda install notes-qa` resolves a **whole
+> `notes-qa` demonstrates the thesis. One `conda install notes-qa` resolves a **whole
 > RAG stack in a single solve**: an embedding model (`bge-small-en`), a chat model
 > (`qwen2.5-0.5b`, pinned to its `gguf_q4km_*` build), one engine that serves both (`llama.cpp`),
-> a vector store (`faiss-cpu`), and a PDF parser (`pypdf`) — every layer an ordinary conda edge. It
-> ships a real `notes-qa` command that **works live**:
+> a vector store (`faiss-cpu`), and a PDF parser (`pypdf`), with every layer an ordinary conda edge.
+> It ships a real `notes-qa` command that **works live**:
 >
 > ```console
 > $ notes-qa index ./my-notes/ report.pdf     # embed text + PDFs into a FAISS index
 > $ notes-qa ask "who is the lead engineer?"   # retrieve top-k, answer with the chat model
 > ```
 >
-> The RAG orchestration lives in the *app*, never in the shared runtime — which stays "one thing
+> The RAG orchestration lives in the *app*, not the shared runtime, which stays "one thing
 > per engine." Because `llama.cpp` on `pkgs/main` ships no embedding CLI, the app owns a
 > **transient** `llama-server --embeddings` (boot → drain → kill within one invocation), so it
 > stays on the right side of the project's no-daemon scope line. PDF text is extracted via `pypdf`;

@@ -18,7 +18,6 @@ on:
       - "tests/**"
       - "AGENTS.md"
       - "README.md"
-      - "docs/**"
       - "pyproject.toml"
       - "pixi.lock"
   pull_request:
@@ -37,7 +36,6 @@ on:
       - "tests/**"
       - "AGENTS.md"
       - "README.md"
-      - "docs/**"
       - "pyproject.toml"
       - "pixi.lock"
   workflow_dispatch:

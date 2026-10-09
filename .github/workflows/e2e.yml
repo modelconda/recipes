@@ -420,8 +420,7 @@ jobs:
             -d '{"model": "multilingual", "state": "x", "questions": {"q": {"type": "noul", "instructions": "x"}}}' \
             "http://127.0.0.1:$PORT/v1/systemone")
           # The adapter turns SIGTERM into a clean exit that removes its temp checkpoint tree.
-          pgid=$(ps -o pgid= -p "$(pgrep -f 'conda-model-laya serve' | head -1)" | tr -d ' ')
-          kill -TERM -- "-$pgid"
+          kill -TERM -- "-$server"
           wait "$server" || true
           cat "$RUNNER_TEMP/serve.log"
           [ "$status" = 422 ] || { echo "FAIL: another checkpoint was not refused ($status)" >&2; exit 1; }

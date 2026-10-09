@@ -105,9 +105,10 @@ on the standard engine and deprecate the interim one. The full lifecycle is in
   change when the engine does. Mark an interim engine as *interim* in its `about.summary` and in
   [docs/packages.md](docs/packages.md), and name the standard engine it is expected to move to.
 - **Keep the code out of the runtime.** Follow the AirLLM layout: the library recipe → a
-  `conda-model-<runtime>` adapter whose console script is the only contract with the runtime → a
-  `<runtime>-engine` dependency bundle. Adding or retiring an interim engine should not grow
-  `conda-model-runtime`.
+  `conda-model-<runtime>` adapter → a `<runtime>-engine` dependency bundle. The public surface is
+  `conda model run`/`decide`/`serve MODEL` and `cm`; the runtime reads the installed pointer and
+  uses the target environment's Python in isolated mode to run the adapter module. Adding or
+  retiring an interim engine should not grow `conda-model-runtime`.
 - **Swap via builds, not renames or versions.** Moving to a standard engine adds new format builds to
   the existing model recipe and bumps `rebuild`. Change the model version only when the upstream
   weights change.

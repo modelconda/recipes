@@ -6,13 +6,13 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 build:
-  number: 7
-  string: h7
+  number: 8
+  string: h8
   noarch: generic
 requirements:
   run:
   - whisper.cpp
-  - conda-model-runtime ==0.1.0 py_9
+  - conda-model-runtime ==0.1.0 py_10
 about:
   summary: whisper.cpp engine contract for ggml conda model packages
   repository: https://github.com/modelconda/recipes

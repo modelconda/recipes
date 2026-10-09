@@ -5,33 +5,39 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
-import tempfile
 from pathlib import Path
 
+from build_recipes import render_recipes
 from conda.exceptions import UnsatisfiableError
 from conda.models.match_spec import MatchSpec
 from conda.models.records import PackageRecord
 from conda.resolve import Resolve
-from conda_build.api import render
-from conda_build.config import Config
 
 ROOT = Path(__file__).resolve().parent.parent
 LLAMA_CPP_VERSIONS = {"main": "0.3.0.10760", "forge": "10751"}
 
 
-def _render(name: str, config: Config, ecosystem: str) -> list[PackageRecord]:
-    return [
-        PackageRecord(channel="recipe-tests", **metadata.info_index())
-        for metadata, _, _ in render(
-            ROOT / "recipes" / name,
-            config=config,
-            variants={"ecosystem": [ecosystem]},
-            finalize=False,
-            bypass_env_check=True,
+def _render(name: str, rendered: list[dict], ecosystem: str) -> list[PackageRecord]:
+    result = []
+    for row in rendered:
+        recipe = row["recipe"]
+        if recipe["package"]["name"] != name:
+            continue
+        build, requirements = recipe["build"], recipe.get("requirements", {})
+        result.append(
+            PackageRecord(
+                channel="recipe-tests",
+                name=name,
+                version=str(recipe["package"]["version"]),
+                build=build["string"],
+                build_number=int(build["number"]),
+                subdir=row["build_configuration"]["target_platform"],
+                depends=requirements.get("run", []),
+                constrains=requirements.get("run_constraints", []),
+                noarch=build.get("noarch"),
+            )
         )
-        if not metadata.skip()
-    ]
+    return result
 
 
 def _solve(records: list[PackageRecord], *specs: str) -> list[PackageRecord]:
@@ -150,51 +156,41 @@ def main(argv: list[str] | None = None) -> int:
     model_names = sorted(
         {path.parent.name for path in (ROOT / "recipes").glob("*/conda-model*.json")}
     )
-    with tempfile.TemporaryDirectory(prefix="conda-model-metadata-") as temporary:
-        config = Config(croot=temporary, set_build_id=False, no_download_source=True)
-        # conda-build treats recipe-local load_file_data as needing downloaded source.
-        # These renders read only recipe files, so provide a local input in its work
-        # directory to avoid downloading model weights just to inspect metadata.
-        shutil.copyfile(
-            ROOT / "recipes/qwen2.5-0.5b/conda-model.json",
-            Path(config.work_dir) / "conda-model.json",
-        )
-        models = [
+    config = render_recipes(ecosystem)
+    models = [
+        record for name in model_names for record in _render(name, config, ecosystem)
+    ]
+    qwen = next(
+        record
+        for record in models
+        if record.name == "qwen2.5-0.5b" and record.build.startswith("gguf_q4km_")
+    )
+    weights = _render("qwen2.5-0.5b-weights", config, ecosystem)[0]
+    app = _render("doc-summarizer", config, ecosystem)[0]
+    # Keep actual engine identities and model dependency edges. External engine
+    # runtimes are outside these focused model-package solves.
+    dependencies = {MatchSpec(dependency).name for dependency in qwen.depends}
+    support = [
+        PackageRecord.from_objects(record, depends=())
+        for name in sorted(dependencies)
+        for record in _render(name, config, ecosystem)
+    ]
+    update_records = [
+        qwen,
+        weights,
+        app,
+        *[
             record
-            for name in model_names
+            for name in (
+                "conda-model-runtime",
+                "conda-model-plugin",
+                "llamacpp-engine",
+            )
             for record in _render(name, config, ecosystem)
-        ]
-        qwen = next(
-            record
-            for record in models
-            if record.name == "qwen2.5-0.5b" and record.build.startswith("gguf_q4km_")
-        )
-        weights = _render("qwen2.5-0.5b-weights", config, ecosystem)[0]
-        app = _render("doc-summarizer", config, ecosystem)[0]
-        # Keep actual engine identities and model dependency edges. External engine
-        # runtimes are outside these focused model-package solves.
-        dependencies = {MatchSpec(dependency).name for dependency in qwen.depends}
-        support = [
-            PackageRecord.from_objects(record, depends=())
-            for name in sorted(dependencies)
-            for record in _render(name, config, ecosystem)
-        ]
-        update_records = [
-            qwen,
-            weights,
-            app,
-            *[
-                record
-                for name in (
-                    "conda-model-runtime",
-                    "conda-model-plugin",
-                    "llamacpp-engine",
-                )
-                for record in _render(name, config, ecosystem)
-            ],
-        ]
-        if (ROOT / "recipes/model-format").is_dir():
-            update_records.extend(_render("model-format", config, ecosystem))
+        ],
+    ]
+    if (ROOT / "recipes/model-format").is_dir():
+        update_records.extend(_render("model-format", config, ecosystem))
 
     for current, old_name, old_build in (
         (qwen, "qwen2.5-0.5b-gguf", "q4_k_m_4"),

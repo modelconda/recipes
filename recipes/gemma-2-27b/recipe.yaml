@@ -1,0 +1,68 @@
+schema_version: 1
+context:
+  name: gemma-2-27b
+  version: 1.0.0
+  is_default_gguf: ${{ format == "gguf" and quant == "q4_k_m" }}
+  pointer_file: ${{ "conda-model.json" if is_default_gguf else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
+  quant_token: ${{ quant | lower | replace("_", "") }}
+  content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
+  rebuild: 10
+  default_quant: ${{ "q4_k_m" if format == "gguf" else ("4bit" if format == "mlx" else "int4") }}
+  quant_tier: ${{ 100 if quant == default_quant else 0 }}
+  build_number: ${{ rebuild + quant_tier + (1000 if format == "gguf" else 0) }}
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+build:
+  number: ${{ build_number }}
+  string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
+  script:
+  - if: unix
+    then: python "$RECIPE_DIR/build.py" ${{ pointer_file }}
+  - if: win
+    then: python "%RECIPE_DIR%\build.py" ${{ pointer_file }}
+  - if: unix
+    then:
+    - mkdir -p "$PREFIX/bin"
+    - cp "$RECIPE_DIR/pre-unlink.sh" "$PREFIX/bin/.gemma-2-27b-pre-unlink.sh"
+    - chmod +x "$PREFIX/bin/.gemma-2-27b-pre-unlink.sh"
+  - if: win
+    then:
+    - if not exist "%PREFIX%\Scripts" mkdir "%PREFIX%\Scripts"
+    - copy /Y "%RECIPE_DIR%\pre-unlink.bat" "%PREFIX%\Scripts\.gemma-2-27b-pre-unlink.bat"
+  skip: not ( (format == "gguf" and quant in ("q4_k_m", "q8_0")) or (format == "mlx" and quant == "4bit" and osx and arm64)
+    )
+requirements:
+  host:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_9
+  run:
+  - if: format == "gguf"
+    then: llamacpp-engine ==0.3.0 h9
+  - if: format == "mlx"
+    then: mlx-engine ==0.20.0 h8
+  run_constraints:
+  - model-format ==1.0 ${{ format }}_*
+  - if: format == "gguf"
+    then: __gpu_mem >=32
+  - if: format == "mlx"
+    then: __gpu_mem >=32
+  ignore_run_exports:
+    by_name:
+    - python
+    - python_abi
+about:
+  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer
+    for ${{ load_from_file(pointer_file)["engine"] }}
+  license: LicenseRef-Gemma
+  homepage: https://huggingface.co/bartowski/gemma-2-27b-it-GGUF
+tests:
+- script:
+  - cm --help
+  - if: unix
+    then: test -f "$PREFIX/share/conda-model/gemma-2-27b/conda-model.json"
+  - if: win
+    then: if not exist "%PREFIX%\share\conda-model\gemma-2-27b\conda-model.json" exit 1
+  requirements:
+    run:
+    - conda-model-runtime ==0.1.0 py_9

@@ -92,11 +92,19 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/msys2
 
-      - name: Build the canonical recipe channel
+      - name: Set up isolated build tool
+        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        with:
+          run-install: false
+          cache: false
+          locked: false
+          global-environments: |
+            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
+      - name: Build the canonical recipe-v1 channel
         run: |
-          # Match the locked package environment used by recipe CI. Both tools come from defaults.
+          # Consumer tooling stays in defaults. The native builder was installed above.
           conda install -n base --yes --override-channels -c defaults \
-            "conda-build>=26.7,<27" "conda-index>=0.12,<0.13"
+            "conda-package-handling"
           python scripts/build_recipes.py
 
       - name: Install the plugin into base + verify discovery
@@ -204,10 +212,18 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
-      - name: Build the canonical recipe channel
+      - name: Set up isolated build tool
+        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        with:
+          run-install: false
+          cache: false
+          locked: false
+          global-environments: |
+            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
+      - name: Build the canonical recipe-v1 channel
         run: |
           conda install -n base --yes --override-channels -c defaults \
-            "conda-build>=26.7,<27" "conda-index>=0.12,<0.13"
+            "conda-package-handling"
           python scripts/build_recipes.py
 
       - name: Install the plugin into base
@@ -319,10 +335,16 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
-      - name: Build the canonical recipe channel
+      - name: Set up isolated build tool
+        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        with:
+          run-install: false
+          cache: false
+          locked: false
+          global-environments: |
+            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
+      - name: Build the Laya recipe-v1 channel
         run: |
-          conda install -n base --yes --override-channels -c defaults \
-            "conda-build>=26.7,<27" "conda-index>=0.12,<0.13"
           python scripts/build_recipes.py
 
       - name: Install the plugin into base
@@ -444,7 +466,9 @@ jobs:
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
           environments: package
-      - name: Build the recipe channel
+          global-environments: |
+            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
+      - name: Build the recipe-v1 channel
         run: pixi run --locked --environment package build-channel
       - name: Verify MLX files and run inference
         timeout-minutes: 25

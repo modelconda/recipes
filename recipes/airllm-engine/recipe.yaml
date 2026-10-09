@@ -1,0 +1,25 @@
+schema_version: 1
+context:
+  name: airllm-engine
+  version: 0.1.0
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+build:
+  number: 3
+  string: h3
+  skip: not ((linux and x86_64) or (osx and arm64))
+requirements:
+  run:
+  - conda-model-airllm ==0.1.0 py_3
+  - pytorch
+  - if: osx and arm64
+    then: mlx
+  - if: osx and arm64
+    then: psutil
+about:
+  summary: AirLLM layer-streaming engine contract for safetensors conda model packages
+  repository: https://github.com/modelconda/recipes
+tests:
+- script:
+  - python -c "import airllm"

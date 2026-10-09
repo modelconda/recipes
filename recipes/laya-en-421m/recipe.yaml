@@ -1,0 +1,57 @@
+schema_version: 1
+context:
+  name: laya-en-421m
+  version: 1.0.0
+  pointer_file: conda-model.json
+  quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
+  content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
+  rebuild: 1
+  build_number: ${{ rebuild + (1000 if format == "laya" else 0) + (100 if quant == "f16" else 0) }}
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+source:
+  url: https://files.pythonhosted.org/packages/4b/dd/98800fe77cb6c3bf548928d4168749f1e73912554c76cd6f118dca2e67e7/laya-0.3.23.tar.gz
+  sha256: 5812dfd7bc27032a0b969b7ee2de655460e4d925ad2d55f97a869cf15ad0deba
+build:
+  number: ${{ build_number }}
+  string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
+  script:
+  - if: unix
+    then:
+    - python "$RECIPE_DIR/build.py" ${{ pointer_file }}
+    - mkdir -p "$PREFIX/bin"
+    - cp "$RECIPE_DIR/pre-unlink.sh" "$PREFIX/bin/.laya-en-421m-pre-unlink.sh"
+    - chmod +x "$PREFIX/bin/.laya-en-421m-pre-unlink.sh"
+  - if: win
+    then:
+    - python "%RECIPE_DIR%\build.py" ${{ pointer_file }}
+    - if not exist "%PREFIX%\Scripts" mkdir "%PREFIX%\Scripts"
+    - copy /Y "%RECIPE_DIR%\pre-unlink.bat" "%PREFIX%\Scripts\.laya-en-421m-pre-unlink.bat"
+requirements:
+  host:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_9
+  run:
+  - laya-engine ==0.1.0 h1
+  run_constraints:
+  - model-format ==1.0 ${{ format }}_*
+  ignore_run_exports:
+    by_name:
+    - python
+    - python_abi
+tests:
+- script:
+  - cm --help
+  - if: unix
+    then: test -f "$PREFIX/share/conda-model/laya-en-421m/conda-model.json"
+  - if: win
+    then: if not exist "%PREFIX%\share\conda-model\laya-en-421m\conda-model.json" exit 1
+  requirements:
+    run:
+    - conda-model-runtime ==0.1.0 py_9
+about:
+  homepage: https://huggingface.co/convaiinnovations/laya
+  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer for ${{ load_from_file(pointer_file)["engine"] }} (interim)
+  license: ${{ load_from_file(pointer_file)["license"] }}
+  license_file: LICENSE

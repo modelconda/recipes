@@ -1,0 +1,8 @@
+format:
+  - gguf
+  - mlx
+  - gptq
+  - onnx
+  - ggml
+  - safetensors
+  - laya

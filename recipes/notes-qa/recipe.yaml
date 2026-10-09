@@ -1,0 +1,43 @@
+schema_version: 1
+context:
+  name: notes-qa
+  version: 1.0.0
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+source:
+  path: ../../apps/notes-qa
+build:
+  number: 5
+  string: h5
+  noarch: generic
+  script:
+  - if: unix
+    then: mkdir -p "$PREFIX/bin" "$PREFIX/share/notes-qa"
+  - if: unix
+    then: cp "$SRC_DIR/bin/notes-qa" "$PREFIX/bin/notes-qa"
+  - if: unix
+    then: cp "$SRC_DIR/app.py" "$PREFIX/share/notes-qa/app.py"
+  - if: unix
+    then: chmod +x "$PREFIX/bin/notes-qa"
+  skip: win
+requirements:
+  run:
+  - __unix
+  - bge-small-en ==1.0.0 gguf_*
+  - qwen2.5-0.5b ==1.0.0 gguf_q4km_*
+  - llamacpp-engine >=0.3
+  - faiss-cpu
+  - pypdf
+about:
+  summary: Multi-model RAG question answering over notes, resolved in one solve
+  license: MIT
+  repository: https://github.com/modelconda/recipes
+tests:
+- script:
+  - notes-qa --help
+  - notes-qa status
+  - if: unix
+    then: test -x "$PREFIX/bin/notes-qa"
+  - if: unix
+    then: test -f "$PREFIX/share/notes-qa/app.py"

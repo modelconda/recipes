@@ -116,7 +116,7 @@ def _laya_link(channel: Path, runtime: str, **override: str) -> list[dict]:
     return [
         {
             "name": "laya-en-421m",
-            "build": "laya_f16_891102d_1100",
+            "build": "laya_f16_891102d_1101",
             "base_url": channel.as_uri(),
         },
         *({"name": name, "build": "0", "base_url": url} for name, url in names.items()),

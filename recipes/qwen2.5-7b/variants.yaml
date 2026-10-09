@@ -1,0 +1,13 @@
+format:
+- gguf
+- gguf
+- mlx
+- gptq
+quant:
+- q4_k_m
+- q8_0
+- 4bit
+- int4
+zip_keys:
+- - format
+  - quant

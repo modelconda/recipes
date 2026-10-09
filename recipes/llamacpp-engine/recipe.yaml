@@ -1,0 +1,20 @@
+schema_version: 1
+package:
+  name: llamacpp-engine
+  version: 0.3.0
+build:
+  number: 9
+  string: h9
+  noarch: generic
+requirements:
+  run:
+  - if: ecosystem == "main"
+    then: llama.cpp >=0.3.0.10760,<0.3.0.10761
+  - if: ecosystem == "forge"
+    then: llama.cpp >=10751,<10752
+  - conda-model-runtime ==0.1.0 py_9
+tests:
+- script: llama-cli --version
+about:
+  summary: llama.cpp engine contract for GGUF conda model packages
+  repository: https://github.com/modelconda/recipes

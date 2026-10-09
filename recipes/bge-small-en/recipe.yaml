@@ -1,0 +1,58 @@
+schema_version: 1
+context:
+  name: bge-small-en
+  version: 1.0.0
+  pointer_file: conda-model.json
+  quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
+  content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] if load_from_file(pointer_file)["files"]
+    else "nofiles" }}
+  rebuild: 7
+  build_number: ${{ 1000 + rebuild }}
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+build:
+  number: ${{ build_number }}
+  string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
+  script:
+  - if: unix
+    then: python "$RECIPE_DIR/build.py" ${{ pointer_file }}
+  - if: win
+    then: python "%RECIPE_DIR%\build.py" ${{ pointer_file }}
+  - if: unix
+    then:
+    - mkdir -p "$PREFIX/bin"
+    - cp "$RECIPE_DIR/pre-unlink.sh" "$PREFIX/bin/.bge-small-en-pre-unlink.sh"
+    - chmod +x "$PREFIX/bin/.bge-small-en-pre-unlink.sh"
+  - if: win
+    then:
+    - if not exist "%PREFIX%\Scripts" mkdir "%PREFIX%\Scripts"
+    - copy /Y "%RECIPE_DIR%\pre-unlink.bat" "%PREFIX%\Scripts\.bge-small-en-pre-unlink.bat"
+requirements:
+  host:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_9
+  run:
+  - if: format == "gguf"
+    then: llamacpp-engine ==0.3.0 h9
+  run_constraints:
+  - model-format ==1.0 ${{ format }}_*
+  ignore_run_exports:
+    by_name:
+    - python
+    - python_abi
+about:
+  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer
+    for ${{ load_from_file(pointer_file)["engine"] }}
+  license: MIT
+  homepage: https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf
+tests:
+- script:
+  - cm --help
+  - if: unix
+    then: test -f "$PREFIX/share/conda-model/bge-small-en/conda-model.json"
+  - if: win
+    then: if not exist "%PREFIX%\share\conda-model\bge-small-en\conda-model.json" exit 1
+  requirements:
+    run:
+    - conda-model-runtime ==0.1.0 py_9

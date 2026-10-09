@@ -1,0 +1,58 @@
+schema_version: 1
+context:
+  name: tinyllama-1.1b
+  version: 1.0.0
+  pointer_file: conda-model.json
+  quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
+  content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
+  rebuild: 3
+  build_number: ${{ rebuild + 100 }}
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+build:
+  number: ${{ build_number }}
+  string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
+  script:
+  - if: unix
+    then: python "$RECIPE_DIR/build.py" ${{ pointer_file }}
+  - if: win
+    then: python "%RECIPE_DIR%\build.py" ${{ pointer_file }}
+  - if: unix
+    then:
+    - mkdir -p "$PREFIX/bin"
+    - cp "$RECIPE_DIR/pre-unlink.sh" "$PREFIX/bin/.tinyllama-1.1b-pre-unlink.sh"
+    - chmod +x "$PREFIX/bin/.tinyllama-1.1b-pre-unlink.sh"
+  - if: win
+    then:
+    - if not exist "%PREFIX%\Scripts" mkdir "%PREFIX%\Scripts"
+    - copy /Y "%RECIPE_DIR%\pre-unlink.bat" "%PREFIX%\Scripts\.tinyllama-1.1b-pre-unlink.bat"
+  skip: not ((linux and x86_64) or (osx and arm64))
+requirements:
+  host:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_9
+  run:
+  - airllm-engine ==0.1.0 h3
+  run_constraints:
+  - model-format ==1.0 ${{ format }}_*
+  - __gpu_mem >=2
+  ignore_run_exports:
+    by_name:
+    - python
+    - python_abi
+about:
+  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer
+    for ${{ load_from_file(pointer_file)["engine"] }}
+  license: Apache-2.0
+  homepage: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
+tests:
+- script:
+  - cm --help
+  - if: unix
+    then: test -f "$PREFIX/share/conda-model/tinyllama-1.1b/conda-model.json"
+  - if: win
+    then: if not exist "%PREFIX%\share\conda-model\tinyllama-1.1b\conda-model.json" exit 1
+  requirements:
+    run:
+    - conda-model-runtime ==0.1.0 py_9

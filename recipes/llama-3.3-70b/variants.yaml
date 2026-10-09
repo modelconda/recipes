@@ -1,0 +1,13 @@
+format:
+- gguf
+- gguf
+- mlx
+- safetensors
+quant:
+- q4_k_m
+- q5_k_s
+- 4bit
+- bf16
+zip_keys:
+- - format
+  - quant

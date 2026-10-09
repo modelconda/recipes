@@ -1,0 +1,22 @@
+schema_version: 1
+context:
+  name: mlx-engine
+  version: 0.20.0
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+build:
+  skip: not (osx and arm64)
+  number: 8
+  string: h8
+  noarch: generic
+requirements:
+  run:
+  - mlx-lm
+  - conda-model-runtime ==0.1.0 py_9
+about:
+  summary: Apple MLX engine contract for conda model packages
+  repository: https://github.com/modelconda/recipes
+tests:
+- script:
+  - python -c "import mlx_lm"

@@ -91,7 +91,9 @@ jobs:
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
           environments: package
-      - name: Build channel
+          global-environments: |
+            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
+      - name: Build recipe-v1 channel
         run: pixi run --locked --environment package build-channel
       - name: Test on Python 3.10 with classic
         run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10 --solver classic
@@ -114,7 +116,9 @@ jobs:
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
           environments: package
-      - name: Build conda-forge channel
+          global-environments: |
+            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
+      - name: Build conda-forge recipe-v1 channel
         run: pixi run --locked --environment package build-forge-channel
       - name: Test conda-forge channel on Python 3.14 with libmamba
         run: pixi run --locked --environment package python scripts/test_recipes.py --ecosystem forge --python 3.14 --solver libmamba

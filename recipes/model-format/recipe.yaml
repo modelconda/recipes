@@ -1,0 +1,11 @@
+schema_version: 1
+package:
+  name: model-format
+  version: '1.0'
+build:
+  number: 1
+  string: ${{ format }}_1
+  noarch: generic
+about:
+  summary: Environment-wide weight-format mutex for conda model packages
+  repository: https://github.com/modelconda/recipes

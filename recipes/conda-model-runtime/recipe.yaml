@@ -1,0 +1,40 @@
+schema_version: 1
+context:
+  version: 0.1.0
+package:
+  name: conda-model-runtime
+  version: ${{ version }}
+source:
+  path: ../../runtime
+build:
+  number: 9
+  string: py_9
+  noarch: python
+  script: python -m pip install . --no-deps --no-build-isolation -vv
+  python:
+    entry_points:
+    - cm = conda_model_runtime.cli:main
+requirements:
+  host:
+  - python >=3.10
+  - pip
+  - setuptools >=61
+  run:
+  - python >=3.10
+tests:
+- script:
+  - python -c "import conda_model_runtime"
+  - python -m pip check
+  - cm --help
+  - if: unix
+    then: test ! -e "$PREFIX/bin/conda-model"
+  - if: win
+    then:
+    - if exist "%PREFIX%\Scripts\conda-model.exe" exit 1
+    - if exist "%PREFIX%\Scripts\conda-model-script.py" exit 1
+  requirements:
+    run:
+    - pip
+about:
+  summary: Conda-free model pointer validation, materialization, and engine dispatch
+  repository: https://github.com/modelconda/recipes

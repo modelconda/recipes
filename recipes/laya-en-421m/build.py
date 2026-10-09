@@ -12,7 +12,7 @@ from conda_model_runtime.ensure import load_pointer
 
 recipe_dir = Path(os.environ["RECIPE_DIR"])
 # The Hugging Face repo ships no LICENSE file; its card declares Apache-2.0, and the same authors'
-# PyPI sdist (laya 0.3.23, pinned by sha256 in meta.yaml) carries the Apache-2.0 text.
+# PyPI sdist (laya 0.3.23, pinned by sha256 in recipe.yaml) carries the Apache-2.0 text.
 license_bytes = (Path(os.environ["SRC_DIR"]) / "LICENSE").read_bytes()
 assert len(license_bytes) == 10173
 assert (

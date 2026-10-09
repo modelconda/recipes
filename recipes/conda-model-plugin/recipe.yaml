@@ -1,0 +1,32 @@
+schema_version: 1
+package:
+  name: conda-model-plugin
+  version: 0.1.0
+source:
+  path: ../../plugin
+build:
+  number: 12
+  string: py_12
+  noarch: python
+  script: python -m pip install . --no-deps --no-build-isolation -vv
+requirements:
+  host:
+  - python >=3.10
+  - pip
+  - setuptools >=61
+  run:
+  - python >=3.10
+  - conda >=25.5
+  - conda-model-runtime ==0.1.0 py_9
+  - nvidia-ml-py
+tests:
+- script:
+  - python -c "import conda_model_plugin"
+  - python -m pip check
+  - python -m conda model --help
+  requirements:
+    run:
+    - pip
+about:
+  summary: Conda model discovery, hardware gates, prefetch, and dispatch
+  repository: https://github.com/modelconda/recipes

@@ -7,7 +7,7 @@ for the optional plugin and plugin-free interfaces.
 
 This catalog lists the packages built by the **supported path**: `recipes/` + `scripts/build_recipes.py`
 (exercised by `.github/workflows/e2e.yml`). Every model is a **bare-named** package whose weight
-`format` and `quant` are conda-build **variants encoded in the build string** `{format}_{quant}_{hash}_{build_number}`
+`format` and `quant` are recipe **variants encoded in the build string** `{format}_{quant}_{hash}_{build_number}`
 and selected by MatchSpec (e.g. `qwen2.5-0.5b[build=gguf_q80_*]`). Each table carries a
 **Demonstrates** column naming the idea that package explores.
 
@@ -116,7 +116,7 @@ feature, so a bare classic solve can pick MLX over the higher GGUF tier.
 they do **not** require it. A bare install allows different-format models whose runtime dependencies
 are compatible, such as an MLX model and a GGUF model on the same Mac. The mutex applies
 only when `model-format` is **explicitly present** in the solve: named on the command line, forced
-(`model-format=*=gguf`), or pulled by a **governed-bundle app** that `depends` on it (as
+(`model-format=*=gguf*`), or pulled by a **governed-bundle app** that `depends` on it (as
 `doc-summarizer` does). Selecting a specific format is otherwise a per-model build glob
 (`qwen2.5-0.5b[build=gguf_*]`), not an env-wide switch.
 
@@ -152,7 +152,7 @@ Ollama cannot structurally serve a distributable tool that **depends on** a mode
 | Package | Depends on | Platforms | Demonstrates |
 |---|---|---|---|
 | `notes-qa` | `bge-small-en` + `qwen2.5-0.5b[gguf_q4km_*]` + `llamacpp-engine` + `faiss-cpu` + `pypdf` | unix (`linux-64`, `linux-aarch64`, `osx-arm64`) | Multi-model RAG in one solve, live; PDF ingestion. Its dependency graph now resolves on `win-64` too (`faiss-cpu`/`pypdf` are there), but the launcher payload is POSIX-only in this POC. |
-| `doc-summarizer` | `qwen2.5-0.5b[gguf_q4km_*]` → `llamacpp-engine` (+ `model-format 1.0 gguf`) | all | The canonical minimal application, and the governed-bundle example that opts into the gguf mutex. |
+| `doc-summarizer` | `qwen2.5-0.5b[gguf_q4km_*]` → `llamacpp-engine` (+ `model-format 1.0 gguf_*`) | all | The canonical minimal application, and the governed-bundle example that opts into the gguf mutex. |
 | `report-writer` | `gemma-2-27b[gguf_*]` (floor 32 GB) + `llamacpp-engine` | all | Transitive VRAM refusal — install is refused for a 2nd-order dependency the user never named. |
 
 ## Infrastructure

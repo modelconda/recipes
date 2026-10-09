@@ -1,0 +1,48 @@
+schema_version: 1
+context:
+  name: airllm
+  version: 4.0.0
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+source:
+  url: https://files.pythonhosted.org/packages/e2/16/eaa31d2e27d2212e9ef29f06b732e5d965beba9ce7d322422c3be461ad23/airllm-${{
+    version }}.tar.gz
+  sha256: 908d13e6254f65d02db4c78f18310a36831f2c1ca09d515679942ae7571539b4
+build:
+  skip: not ((linux and x86_64) or (osx and arm64))
+  number: 1
+  noarch: python
+  script:
+  - python -c "import shutil; shutil.rmtree('tests')"
+  - python -m pip install . --no-deps --no-build-isolation -vv
+  string: py_1
+requirements:
+  host:
+  - python >=3.10
+  - pip
+  - setuptools
+  run:
+  - python >=3.10
+  - pytorch >=2.4
+  - transformers >=4.49,<6
+  - accelerate >=1.0
+  - safetensors
+  - huggingface_hub
+  - scipy
+  - sentencepiece
+  - tqdm
+about:
+  summary: Layer-streaming inference for large language models on small GPUs
+  license: Apache-2.0
+  license_file: LICENSE
+  homepage: https://github.com/lyogavin/airllm
+tests:
+- script:
+  - python -c "import airllm; from airllm import AutoModel"
+  requirements:
+    run:
+    - if: osx and arm64
+      then: mlx
+    - if: osx and arm64
+      then: psutil

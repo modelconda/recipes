@@ -27,7 +27,7 @@ nothing else:
 **The two channels are one recipe tree.** Only the engine recipes whose runtime pins live in a
 channel-specific version namespace (`llamacpp-engine`'s `llama.cpp` pin, `onnx-engine`'s
 `onnxruntime` CUDA build-string suffix) render differently per ecosystem, selected by the
-`ecosystem` variant in their `conda_build_config.yaml`. Every other package is byte-identical
+`ecosystem` variant in their `variants.yaml`. Every other package is byte-identical
 across the two channels. When you change a runtime pin, change it for **both** ecosystems (both
 selector branches), and bump the build number once.
 
@@ -54,12 +54,12 @@ rather than trusting a bare search.
 
 ## Build numbers are a manual contract — bump on every recipe change
 
-conda-build does **not** auto-increment build numbers. The build number (and the build string,
+rattler-build does **not** auto-increment build numbers. The build number (and the build string,
 which embeds it) is the only identity that distinguishes a rebuilt artifact, so it is a manual,
 checked-in contract. **Any commit that changes a recipe's rendered output must bump that
 recipe's build number**, and propagate the bump to every recipe that pins the changed build.
 
-- **Model recipes** (variant-matrix recipes under `recipes/`): bump the `{% set rebuild = N %}`
+- **Model recipes** (variant-matrix recipes under `recipes/`): bump the `context.rebuild` value
   counter. The build number is `rebuild + format_tier(+1000) + quant_tier(+100)`, and the build
   string embeds it, so a bump shifts every variant (e.g. `gguf_q4km_<hash>_1111` → `_1112`).
 - **Engine / runtime / app recipes** (`llamacpp-engine`, `conda-model-runtime`, `mlx-engine`,

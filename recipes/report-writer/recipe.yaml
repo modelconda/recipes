@@ -1,0 +1,39 @@
+schema_version: 1
+context:
+  name: report-writer
+  version: 1.0.0
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+source:
+  path: ../../apps/report-writer
+build:
+  number: 7
+  noarch: python
+  script: python -m pip install . --no-deps --no-build-isolation -vv
+  python:
+    entry_points:
+    - report-writer = report_writer:main
+  string: py_7
+requirements:
+  host:
+  - python >=3.10
+  - pip
+  - setuptools >=61
+  run:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_9
+  - gemma-2-27b ==1.0.0 gguf_*
+  - llamacpp-engine >=0.3
+about:
+  summary: Write a report from notes via a model shipped as a conda dependency
+  license: MIT
+  repository: https://github.com/modelconda/recipes
+tests:
+- script:
+  - python -c "import report_writer"
+  - python -m pip check
+  - report-writer --help
+  requirements:
+    run:
+    - pip

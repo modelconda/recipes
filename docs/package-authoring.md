@@ -1,7 +1,7 @@
 # Package authoring
 
 The local channel is built from checked-in recipes under `recipes/`.
-[The build script](https://github.com/modelconda/recipes/blob/main/scripts/build_recipes.py) defines the recipe order, and
+[The build script](../scripts/build_recipes.py) defines the recipe order, and
 [the package catalog](packages.md) describes the models and engines.
 
 The runtime and plugin are `noarch: python` packages. Engine wrappers are metadata-only
@@ -32,6 +32,18 @@ There are no compatibility packages for this unpublished prototype.
 
 ## Build and test the local channel
 
+Recipes use `recipe.yaml` with `schema_version: 1` and optional `variants.yaml`.
+Install rattler-build **0.76.1** before invoking the build tasks. On the Apple
+Silicon development host use Homebrew and set `RATTLER_BUILD` to the native binary
+if another environment shadows it. CI uses setup-pixi to install the pinned builder in a separate conda-forge tooling environment.
+
+If Finder is browsing the build tree on macOS, it can create `.DS_Store` files
+while rattler-build removes a completed prefix, causing `Directory not empty`.
+Run the build with `--keep-build` to retain intermediate prefixes in that case:
+`pixi run --locked -e package python scripts/build_recipes.py --keep-build`. Archive tests still run
+and any real build or test failure still stops the command. This option uses more
+disk space. Close Finder windows before manually removing the retained build trees.
+
 Use the locked package environment. It deliberately excludes the editable plugin and runtime used by
 the development environment.
 
@@ -43,14 +55,32 @@ pixi run --locked --environment package test-offline-channel
 ```
 
 These commands write only to the ignored `./channel` directory and temporary conda environments. The
-build script runs conda-build in dependency order and indexes the local channel after each recipe.
-The test script installs the resulting archives into a clean prefix, checks `cm` and `conda model`,
-validates the installed pointer, confirms the model package contains no GGUF, finds the packaged
-llama.cpp executable, checks the `doc-summarizer` command, and removes the model again.
+build script runs rattler-build 0.76.1 over recipe-v1 inputs. The builder orders local dependencies
+and indexes its output. Embedded CPU-capable package tests run against the completed channel.
 
-The optional build inserts the weights recipe after the pointer recipe. Its integration test proves
-that the package record owns the GGUF, verifies the declared size and digest, resolves it with an
-unreachable source URL, and removes the weight package without removing the pointer.
+### Builder comparison
+
+The 50-artifact Apple Silicon defaults roster was measured against `b8bf461`,
+before Laya merged. Optional weight packages were excluded. Three warm pairs
+used separate primed caches, alternating order, fresh archives, and package tests.
+
+| Workflow | Warm runs (seconds) | Median |
+|---|---|---|
+| conda-build 26.7.1 + conda-index 0.13.0 | 971.63, 1002.24, 971.39 | 971.63s |
+| rattler-build 0.76.1 | 555.96, 590.50, 563.20 | 563.20s |
+
+The observed median was 42.0% lower, saving 6 minutes 48 seconds. This measures
+the complete workflows, including metadata validation, indexing, and recipe
+tests. Rattler retained intermediate prefixes with `--keep-build` to avoid the
+local Finder cleanup race, while conda-build used its normal cleanup. The
+comparison excludes model downloads, inference, and tool installation.
+
+The runs used conda 26.7.3 and Python 3.13.16 on macOS 26.6.2 arm64. Package
+inventories and concrete dependencies matched after accounting for rebuild pins,
+the format-mutex wildcard, and version-specification spelling. Three warm pairs
+on one machine do not establish a Linux/Windows speedup. The later Laya additions
+have not been benchmarked. Raw logs stay in ignored local research storage and
+must have personal paths removed before sharing.
 
 The end-to-end workflow builds these recipes on native `linux-64`, `linux-aarch64`, `osx-arm64`,
 and `win-64` runners. It installs the recipe-built plugin and application, fetches and verifies the
@@ -67,7 +97,7 @@ runtime from the repository-owned channel and `defaults`.
 
 `.github/workflows/standalone.yml` and `.github/workflows/standalone-offline.yml` call the shared
 `.github/workflows/standalone-build.yml` implementation. It invokes the conda-ship GitHub Action
-pinned to the full 0.9.0 release commit. The action downloads the matching builder and runtime
+pinned to the full 0.9.1 release commit. The action downloads the matching builder and runtime
 template, verifies their GitHub attestations and release checksums, runs the dry-run preflight,
 builds the embedded executable, and exposes the full output directory for artifact upload. The job
 wraps that directory in an uncompressed tar archive so GitHub artifact downloads preserve the
@@ -164,11 +194,11 @@ schema bump: the validator keeps unknown keys, and checks these two whenever the
 A pointer whose format a Python engine loads (`safetensors`, `laya`) may never declare a `.py`
 file, even when the upstream repository ships helper scripts next to the weights.
 
-The model license is a separate immutable recipe source. Conda-build verifies its SHA-256 digest,
+The model license is a separate immutable recipe source. Rattler-build verifies its SHA-256 digest,
 the build checks its exact size, and the resulting package carries it under `info/licenses/`.
 
 The optional weights recipe reads the same checked-in pointer rather than duplicating its metadata.
-It disables binary relocation and prefix-file detection so conda-build never treats the GGUF as a
+It disables binary relocation and prefix-file detection so rattler-build never treats the GGUF as a
 relocatable executable. The immutable upstream Apache-2.0 license is included in the package. A
 public standalone release still requires the repository license tracked by issue #7 and accessible
 third-party license information.

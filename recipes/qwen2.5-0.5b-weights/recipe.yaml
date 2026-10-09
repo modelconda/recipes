@@ -1,0 +1,54 @@
+schema_version: 1
+context:
+  pointer_file: ../qwen2.5-0.5b/conda-model.json
+  weight_filename: ${{ load_from_file(pointer_file)["files"][0]["filename"] }}
+  content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
+  quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
+package:
+  name: qwen2.5-0.5b-weights
+  version: 1.0.0
+source:
+- url: ${{ load_from_file(pointer_file)["files"][0]["source_url"] }}
+  file_name: ${{ load_from_file(pointer_file)["files"][0]["filename"] }}
+  sha256: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"] }}
+- url: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/raw/9217f5db79a29953eb74d5343926648285ec7e67/LICENSE
+  file_name: Qwen2.5-0.5B-Instruct-GGUF-LICENSE
+  sha256: 832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e
+build:
+  number: 8
+  string: gguf_${{ quant_token }}_${{ content_hash }}_8
+  noarch: generic
+  dynamic_linking:
+    binary_relocation: false
+  prefix_detection:
+    ignore: true
+  script:
+  - if: unix
+    then: '"$PYTHON" "$RECIPE_DIR/build.py"'
+  - if: win
+    then: '"%PYTHON%" "%RECIPE_DIR%\build.py"'
+requirements:
+  host:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_9
+  run:
+  - qwen2.5-0.5b ==1.0.0 gguf_${{ quant_token }}_${{ content_hash }}_*
+  run_constraints:
+  - qwen2.5-0.5b-gguf-weights <0
+  ignore_run_exports:
+    by_name:
+    - python
+    - python_abi
+tests:
+- script:
+  - cm --help
+  - if: unix
+    then: test -f "$PREFIX/share/conda-model/qwen2.5-0.5b/${{ weight_filename }}"
+  - if: win
+    then: if not exist "%PREFIX%\share\conda-model\qwen2.5-0.5b\${{ weight_filename }}"
+      exit 1
+about:
+  homepage: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+  summary: Packaged Qwen Q4_K_M weights for offline use
+  license: ${{ load_from_file(pointer_file)["license"] }}
+  license_file: Qwen2.5-0.5B-Instruct-GGUF-LICENSE

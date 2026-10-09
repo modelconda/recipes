@@ -237,8 +237,9 @@ new model (reference code only)
 - **The library recipe** (`recipes/airllm`): `noarch: python`, built from a pinned PyPI sdist or a
   tagged source release. It carries only the core dependencies, never optional extras.
 - **The adapter** (`recipes/conda-model-airllm`, source under `engines/airllm/`): a `noarch: python`
-  package whose console script is the whole contract with the runtime. The runtime finds the script
-  with its prefix resolver and hands off to it. It never imports the reference runtime itself.
+  package. The runtime reads the installed pointer, resolves the target environment's Python, and
+  invokes `python -I -m conda_model_airllm`; it never imports the reference runtime itself. The
+  public commands remain `conda model run`/`decide`/`serve MODEL` and `cm`.
 - **The engine** (`recipes/airllm-engine`): a dependency bundle with no code of its own. Build it per
   subdir only when it needs platform-specific dependencies.
 

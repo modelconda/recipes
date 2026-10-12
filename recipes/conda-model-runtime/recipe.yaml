@@ -7,8 +7,8 @@ package:
 source:
   path: ../../runtime
 build:
-  number: 10
-  string: py_10
+  number: 11
+  string: py_11
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
   python:

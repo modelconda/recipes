@@ -7,13 +7,13 @@ package:
   version: ${{ version }}
 build:
   skip: not (osx and arm64)
-  number: 9
-  string: h9
+  number: 10
+  string: h10
   noarch: generic
 requirements:
   run:
   - mlx-lm
-  - conda-model-runtime ==0.1.0 py_10
+  - conda-model-runtime ==0.1.0 py_11
 about:
   summary: Apple MLX engine contract for conda model packages
   repository: https://github.com/modelconda/recipes

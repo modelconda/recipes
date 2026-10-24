@@ -1,0 +1,11 @@
+format:
+- gguf
+- gguf
+quant:
+- q4_k_m
+- q8_0
+zip_keys:
+- - format
+  - quant
+ecosystem:
+- main

@@ -6,12 +6,12 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 build:
-  number: 5
-  string: h5
+  number: 6
+  string: h6
   skip: not ((linux and x86_64) or (osx and arm64))
 requirements:
   run:
-  - conda-model-airllm ==0.1.0 py_5
+  - conda-model-airllm ==0.1.0 py_6
   - pytorch
   - if: osx and arm64
     then: mlx

@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "model_id": "lev",
+  "format": "gguf",
+  "quant": "q4_k_m",
+  "engine": "llamacpp-engine",
+  "task": "decision",
+  "interface": "systemone/v1",
+  "license": "Apache-2.0",
+  "source_revision": "3e9286a79ae857b4e1de051c92fab6dc574581ce",
+  "weights_subpath": "lev-Q4_K_M.gguf",
+  "files": [
+    {
+      "filename": "lev-Q4_K_M.gguf",
+      "source_url": "https://huggingface.co/ggml-org/lev-GGUF/resolve/3e9286a79ae857b4e1de051c92fab6dc574581ce/lev-Q4_K_M.gguf",
+      "source_sha256": "3f61b27c00a098dbc79ed099cca3985cbe0b63d17ac7fedebf2dca1d84f7f3a8",
+      "size_bytes": 3011777440
+    }
+  ]
+}

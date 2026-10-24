@@ -228,7 +228,7 @@ new model (reference code only)
   → interim engine:  <runtime> library → conda-model-<runtime> adapter → <runtime>-engine
   → a standard runtime supports the model in a tagged release on defaults/pkgs/main or conda-forge
   → the same model package gains builds on the standard engine (explicit-only)
-  → parity probe passes → standard builds take the default format tier
+  → answer and request-surface parity pass → standard builds take the default format tier
   → interim engine deprecated: still installable, no new models
 ```
 
@@ -270,7 +270,11 @@ version only if the upstream weights change.
 **5. Gate the default on parity.** The new builds stay explicit-only until a fixed probe set returns
 the same answers from both builds, within a tolerance stated in the recipe or docs. Quantized builds
 won't reproduce probabilities exactly, so state what "the same" means: the same top answer, or a
-maximum probability difference. Once parity holds, move the default format tier to the standard
+maximum probability difference. Parity also covers the request surface: the standard engine's
+released `serve` endpoint must accept every request the interim engine's endpoint accepts. A
+runtime shim that rewrites requests does not count. (`laya-en-421m` passed answer parity on
+llama.cpp 0.6.0 but not this one, so its GGUF builds are still explicit-only.) Once parity holds,
+move the default format tier to the standard
 builds and bump `rebuild` again. An unpinned `conda update` then moves environments onto the standard
 engine. Say so in the release notes. Users who pinned the interim build keep it.
 

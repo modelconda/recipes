@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "model_id": "kev-0.8b",
+  "format": "gguf",
+  "quant": "bf16",
+  "engine": "llamacpp-engine",
+  "task": "decision",
+  "interface": "systemone/v1",
+  "license": "Apache-2.0",
+  "source_revision": "e551e319d483ff57e1ff208924b349d397cffc1c",
+  "weights_subpath": "Kev-0.8B-BF16.gguf",
+  "files": [
+    {
+      "filename": "Kev-0.8B-BF16.gguf",
+      "source_url": "https://huggingface.co/ggml-org/Kev-0.8B-GGUF/resolve/e551e319d483ff57e1ff208924b349d397cffc1c/Kev-0.8B-BF16.gguf",
+      "source_sha256": "5bb957b9369e71b44dd6b80546992033f5fbdd128061727f122c7869e2d90de9",
+      "size_bytes": 1517798944
+    }
+  ]
+}

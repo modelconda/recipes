@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "model_id": "laya-en-421m",
+  "format": "gguf",
+  "quant": "bf16",
+  "engine": "llamacpp-engine",
+  "task": "decision",
+  "interface": "systemone/v1",
+  "license": "Apache-2.0",
+  "source_revision": "da4b4753d62197659d8c90103cd4c43bef9afea6",
+  "weights_subpath": "Laya-BF16.gguf",
+  "files": [
+    {
+      "filename": "Laya-BF16.gguf",
+      "source_url": "https://huggingface.co/ggml-org/Laya-GGUF/resolve/da4b4753d62197659d8c90103cd4c43bef9afea6/Laya-BF16.gguf",
+      "source_sha256": "edeea94939cd1575c1f984c28982170c0e47caab66e4b80993fed992519573b4",
+      "size_bytes": 844026720
+    }
+  ]
+}

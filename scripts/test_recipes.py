@@ -9,6 +9,9 @@ Solver differences the tests account for:
   and omits `constrains` from its conflict hints. Bare-install defaults
   therefore solve against full repodata (FULL_REPODATA) to neutralize the
   feature preference, and `_solve_fails` reasons are matched per-solver.
+  Full repodata cannot neutralize a feature the default build itself needs: on
+  osx-arm64 laya_f16's pytorch pulls `blas * openblas` (tracked `nomkl`), so a
+  bare classic `laya-en-421m` there may resolve a featureless GGUF build.
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ CHANNELS = {
     "main": "https://repo.anaconda.com/pkgs/main",
     "forge": "https://conda.anaconda.org/conda-forge",
 }
-LLAMA_CPP_VERSIONS = {"main": "0.3.0.10760", "forge": "10751"}
+LLAMA_CPP_VERSIONS = {"main": "0.6.0", "forge": "10751"}
 ONNX_CUDA_PINS = {
     "main": "onnxruntime >=1.22.2,<2 *_cuda",
     "forge": "onnxruntime >=1.22.2,<2 *_cuda*",
@@ -96,11 +99,11 @@ def _assert_format_variants(channel: Path) -> None:
     # Canonical quant names retain underscores only inside their pointers.
     assert not any("q4_k_m" in b or "q8_0" in b for b in by_build), builds
     for b in (*gguf_q4km, *gguf_q80):
-        assert "llamacpp-engine 0.3.0 h11" in b["depends"], b
+        assert "llamacpp-engine 0.3.0 h12" in b["depends"], b
     assert gguf_q4km[0]["build_number"] == gguf_q80[0]["build_number"] + 100, builds
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
-        assert "mlx-engine 0.20.0 h10" in mlx[0]["depends"], mlx
+        assert "mlx-engine 0.20.0 h11" in mlx[0]["depends"], mlx
         assert mlx[0]["build_number"] < 1000, mlx
     else:
         assert not mlx, builds
@@ -510,7 +513,7 @@ def _assert_roster_repodata(channel: Path) -> None:
     }
     for name, (floor, q2_prefix) in expanded.items():
         default = _model_build(channel, name, "gguf_q4km_")
-        assert "llamacpp-engine 0.3.0 h11" in default["depends"], (name, default)
+        assert "llamacpp-engine 0.3.0 h12" in default["depends"], (name, default)
         assert default["build_number"] >= 1000, (
             name,
             default,
@@ -522,19 +525,19 @@ def _assert_roster_repodata(channel: Path) -> None:
         )
         # Second gguf quant present (also llama.cpp), sitting below the default-quant tier.
         q2 = _model_build(channel, name, q2_prefix)
-        assert "llamacpp-engine 0.3.0 h11" in q2["depends"], (name, q2)
+        assert "llamacpp-engine 0.3.0 h12" in q2["depends"], (name, q2)
         assert q2["build_number"] < default["build_number"], (name, q2, default)
         # mlx variant is osx-arm64 only (mlx-lm ships nowhere else).
         if subdir == "osx-arm64":
             mlx = _model_build(channel, name, "mlx_4bit_")
-            assert "mlx-engine 0.20.0 h10" in mlx["depends"], (name, mlx)
+            assert "mlx-engine 0.20.0 h11" in mlx["depends"], (name, mlx)
             assert "model-format 1.0 mlx_*" in mlx.get("constrains", []), (name, mlx)
 
     # Only linux-64 has a defaults CUDA vLLM build for the GPTQ variants.
     for model in ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b"):
         if subdir == "linux-64":
             gptq = _model_build(channel, model, "gptq_int4_")
-            assert "vllm-engine 0.6.0 cuda9" in gptq["depends"], gptq
+            assert "vllm-engine 0.6.0 cuda10" in gptq["depends"], gptq
             assert "llamacpp-engine <0" not in gptq.get("constrains", []), gptq
         else:
             assert not any(
@@ -551,7 +554,7 @@ def _assert_roster_repodata(channel: Path) -> None:
         assert builds and all(b.startswith(prefix) for b in builds), (name, builds)
 
     bge = _model_build(channel, "bge-small-en", "gguf_q4km_")
-    assert "llamacpp-engine 0.3.0 h11" in bge["depends"], bge
+    assert "llamacpp-engine 0.3.0 h12" in bge["depends"], bge
     _only_prefix("bge-small-en", "gguf_")  # embedding: gguf only, no mlx/gptq
     vl = _model_build(channel, "qwen2-vl-2b", "gguf_q4km_")
     assert "__gpu_mem >=4" in vl.get("constrains", []), vl
@@ -567,7 +570,7 @@ def _assert_roster_repodata(channel: Path) -> None:
         "ggml-whisper" in (r.get("build_string") or r.get("build", ""))
         for r in _subdir_records(channel, subdir, "whisper-base-en")
     ), "whisper build string must never contain the hyphenated ggml-whisper token"
-    assert "whispercpp-engine 1.8.0 h9" in whisper["depends"], whisper["depends"]
+    assert "whispercpp-engine 1.8.0 h10" in whisper["depends"], whisper["depends"]
     assert "model-format 1.0 ggml_*" in whisper.get("constrains", []), whisper
     # phi-3-mini: onnx, solve/gate-only. Engine is unpinned-build onnx-engine (solver prefers the
     # h_cpu fallback where __cuda is absent). Its floor is declared like any other.
@@ -581,13 +584,13 @@ def _assert_roster_repodata(channel: Path) -> None:
 def _assert_qwen7b_collapse(channel: Path) -> None:
     """GGUF remains the default, with a CUDA-dependent GPTQ build on linux-64."""
     gguf = _model_build(channel, "qwen2.5-7b", "gguf_q4km_")
-    assert "llamacpp-engine 0.3.0 h11" in gguf["depends"], gguf["depends"]
+    assert "llamacpp-engine 0.3.0 h12" in gguf["depends"], gguf["depends"]
     assert gguf["build_number"] >= 1000, gguf
     assert "__gpu_mem >=8" in gguf.get("constrains", []), gguf
     assert "model-format 1.0 gguf_*" in gguf.get("constrains", []), gguf
     if _host_subdir() == "linux-64":
         gptq = _model_build(channel, "qwen2.5-7b", "gptq_int4_")
-        assert "vllm-engine 0.6.0 cuda9" in gptq["depends"], gptq["depends"]
+        assert "vllm-engine 0.6.0 cuda10" in gptq["depends"], gptq["depends"]
         assert gptq["build_number"] < 1000, gptq
         assert "__gpu_mem >=16" in gptq.get("constrains", []), gptq
         assert "model-format 1.0 gptq_*" in gptq.get("constrains", []), gptq
@@ -617,13 +620,13 @@ def _assert_airllm_repodata(channel: Path) -> None:
         assert len(adapters) == 1, adapters
         adapter = adapters[0]
         assert adapter["version"] == "0.1.0", adapter
-        assert adapter["build"] == "py_5" and adapter["build_number"] == 5, adapter
-        for dependency in ("airllm 4.0.0", "conda-model-runtime 0.1.0 py_11"):
+        assert adapter["build"] == "py_6" and adapter["build_number"] == 6, adapter
+        for dependency in ("airllm 4.0.0", "conda-model-runtime 0.1.0 py_12"):
             assert any(d.startswith(dependency) for d in adapter["depends"]), adapter
         assert len(engines) == 1, engines
         engine = engines[0]
-        assert engine["build"] == "h5" and engine["build_number"] == 5, engine
-        assert "conda-model-airllm 0.1.0 py_5" in engine["depends"], engine
+        assert engine["build"] == "h6" and engine["build_number"] == 6, engine
+        assert "conda-model-airllm 0.1.0 py_6" in engine["depends"], engine
         assert ("mlx" in engine["depends"]) is (subdir == "osx-arm64"), engine
         assert not any(d.startswith("__cuda") for d in engine["depends"]), engine
     else:
@@ -639,7 +642,7 @@ def _assert_airllm_repodata(channel: Path) -> None:
             assert not records, (model, records)
             continue
         record = _model_build(channel, model, "safetensors_bf16_")
-        assert "airllm-engine 0.1.0 h5" in record["depends"], record
+        assert "airllm-engine 0.1.0 h6" in record["depends"], record
         assert "model-format 1.0 safetensors_*" in record.get("constrains", []), record
         # Explicit-only: the default-quant tier, never the platform-default format tier.
         assert 100 <= record["build_number"] < 1000, record
@@ -755,6 +758,28 @@ def _assert_airllm_thesis(
 
 LAYA_MODEL = "laya-en-421m"
 LAYA_BUILD_PREFIX = "laya_f16_891102d_"
+# Every laya-en-421m build per ecosystem. The GGUF builds are ecosystem-only (main): conda-forge's
+# llama.cpp predates decision support (AGENTS.md, "Ecosystem-only builds").
+LAYA_BUILDS = {
+    "main": {
+        "laya_f16_891102d_1106": "laya-engine 0.1.0 h6",
+        "gguf_q80_c06528c_106": "llamacpp-engine 0.3.0 h12",
+        "gguf_bf16_edeea94_6": "llamacpp-engine 0.3.0 h12",
+    },
+    "forge": {"laya_f16_891102d_1106": "laya-engine 0.1.0 h6"},
+}
+# The build a bare `conda install laya-en-421m` resolves, per ecosystem: the interim build on both.
+# The GGUF builds passed parity but stay explicit-only until llama-server accepts Laya's request
+# shape.
+LAYA_DEFAULT_PREFIX = {"main": LAYA_BUILD_PREFIX, "forge": LAYA_BUILD_PREFIX}
+# Native GGUF decision models (llama.cpp only, main only): model -> (default build, second build,
+# VRAM floor).
+DECISION_GGUF_MODELS = {
+    "julia-1": ("gguf_q80_1ea6a7e_1101", "gguf_bf16_229d167_1001", None),
+    "kev-0.8b": ("gguf_q80_27278f3_1101", "gguf_bf16_5bb957b_1001", None),
+    "kev-4b": ("gguf_q4km_33ae6b1_1101", "gguf_q80_7c2ebed_1001", 4),
+    "lev": ("gguf_q4km_3f61b27_1101", "gguf_q80_c6b7083_1001", 4),
+}
 # Laya's runtime dependencies, resolved from the channel's own ecosystem in the model's solve.
 LAYA_RUNTIME = (
     "pytorch",
@@ -767,10 +792,11 @@ LAYA_RUNTIME = (
 
 
 def _assert_laya_repodata(channel: Path) -> None:
-    """The interim Laya stack: noarch library, adapter and engine, plus the per-subdir model build.
+    """The interim Laya stack (noarch library, adapter and engine) and every laya-en-421m build.
 
-    The only build is the interim one, so it carries the +1000 format tier and the +100 quant tier,
-    pins the engine's exact build, and declares no VRAM floor (Laya runs on CPU)."""
+    Each build pins its engine's exact build and declares no VRAM floor. The default (+1000) is
+    the interim laya build on both ecosystems; the main channel's GGUF builds are explicit-only
+    (LAYA_BUILDS)."""
     library = _subdir_records(channel, "noarch", "laya")
     assert [r["version"] for r in library] == ["0.3.23"], library
     for dependency in ("pytorch >=2.0", "transformers >=4.48", "fastapi >=0.110"):
@@ -778,30 +804,113 @@ def _assert_laya_repodata(channel: Path) -> None:
     adapters = _subdir_records(channel, "noarch", "conda-model-laya")
     assert len(adapters) == 1, adapters
     adapter = adapters[0]
-    assert adapter["build"] == "py_3" and adapter["build_number"] == 3, adapter
-    for dependency in ("laya 0.3.23", "conda-model-runtime 0.1.0 py_11"):
+    assert adapter["build"] == "py_4" and adapter["build_number"] == 4, adapter
+    for dependency in ("laya 0.3.23", "conda-model-runtime 0.1.0 py_12"):
         assert any(d.startswith(dependency) for d in adapter["depends"]), adapter
     engines = _subdir_records(channel, "noarch", "laya-engine")
     assert len(engines) == 1, engines
     engine = engines[0]
-    assert engine["build"] == "h3" and engine["build_number"] == 3, engine
-    assert "conda-model-laya 0.1.0 py_3" in engine["depends"], engine
+    assert engine["build"] == "h6" and engine["build_number"] == 6, engine
+    assert "conda-model-laya 0.1.0 py_4" in engine["depends"], engine
     assert not any(d.startswith("__cuda") for d in engine["depends"]), engine
 
-    model = _model_build(channel, LAYA_MODEL, LAYA_BUILD_PREFIX)
-    assert model["build"] == f"{LAYA_BUILD_PREFIX}1103", model
-    assert "laya-engine 0.1.0 h3" in model["depends"], model
-    assert "model-format 1.0 laya_*" in model.get("constrains", []), model
-    assert not any(c.startswith("__gpu_mem") for c in model.get("constrains", [])), (
-        model
-    )
+    records = {
+        record["build"]: record
+        for record in _subdir_records(channel, _host_subdir(), LAYA_MODEL)
+    }
+    expected = LAYA_BUILDS[ECOSYSTEM]
+    assert set(records) == set(expected), (sorted(records), sorted(expected))
+    for build, engine in expected.items():
+        model = records[build]
+        assert build.endswith(f"_{model['build_number']}"), model
+        assert engine in model["depends"], model
+        fmt = build.split("_", 1)[0]
+        assert f"model-format 1.0 {fmt}_*" in model.get("constrains", []), model
+        # Laya runs on CPU and the GGUF builds are under 1 GB: no VRAM floor.
+        assert not any(
+            c.startswith("__gpu_mem") for c in model.get("constrains", [])
+        ), model
+    default = max(records.values(), key=lambda record: record["build_number"])
+    assert default["build"].startswith(LAYA_DEFAULT_PREFIX[ECOSYSTEM]), default
+
+
+def _assert_decision_gguf_repodata(channel: Path) -> None:
+    """The native GGUF decision models: two quants each, pinned to llamacpp-engine h12, on main
+    only. On conda-forge they are skipped (no llama.cpp there serves /v1/systemone)."""
+    subdir = _host_subdir()
+    for model, (default, second, floor) in DECISION_GGUF_MODELS.items():
+        records = {r["build"]: r for r in _subdir_records(channel, subdir, model)}
+        if ECOSYSTEM == "forge":
+            assert not records, (model, sorted(records))
+            continue
+        assert set(records) == {default, second}, (model, sorted(records))
+        for build, record in records.items():
+            assert "llamacpp-engine 0.3.0 h12" in record["depends"], record
+            assert "model-format 1.0 gguf_*" in record.get("constrains", []), record
+            floors = [
+                c for c in record.get("constrains", []) if c.startswith("__gpu_mem")
+            ]
+            assert floors == ([f"__gpu_mem >={floor}"] if floor else []), record
+            assert record["build_number"] >= 1000, record
+        assert records[default]["build_number"] == records[second]["build_number"] + 100
+
+
+def _assert_decision_gguf_solves(
+    conda: str, channel: Path, *, python: str, solver: str
+) -> None:
+    """On main, every GGUF decision build resolves llamacpp-engine h12 -> llama.cpp 0.6.0 from the
+    runtime channel and nothing from the Laya stack; on conda-forge none of them resolve. A bare
+    `laya-en-421m` resolves this ecosystem's default build."""
+    bare = _dry_run_link_records(
+        conda, channel, LAYA_MODEL, python=python, solver=solver, env=FULL_REPODATA
+    )[LAYA_MODEL]
+    bare_build = bare.get("build_string") or bare["build"]
+    if solver == "classic" and _host_subdir() == "osx-arm64":
+        # Classic minimizes tracked features before maximizing build numbers. On osx-arm64 every
+        # pkgs/main `blas` build tracks a feature (`openblas` -> `nomkl`; there is no featureless
+        # `mkl` build), and laya_f16's pytorch -> numpy chain needs one, so classic trades the
+        # +1000 tier for a featureless GGUF build. Full repodata does not help here.
+        assert bare_build in LAYA_BUILDS[ECOSYSTEM], bare
+    else:
+        assert bare_build.startswith(LAYA_DEFAULT_PREFIX[ECOSYSTEM]), bare
+    specs = [*DECISION_GGUF_MODELS, f"{LAYA_MODEL}[build=gguf_*]"]
+    for spec in specs:
+        name = spec.split("[", 1)[0]
+        if ECOSYSTEM == "forge":
+            assert _solve_fails(
+                conda, channel, spec, reason=name, python=python, solver=solver
+            ), spec
+            continue
+        plan = _dry_run_link_records(
+            conda, channel, spec, python=python, solver=solver, env=FULL_REPODATA
+        )
+        build = plan[name].get("build_string") or plan[name]["build"]
+        expected = (
+            DECISION_GGUF_MODELS[name][0]
+            if name in DECISION_GGUF_MODELS
+            else "gguf_q80_"
+        )
+        assert build.startswith(expected), (spec, plan[name])
+        engine = plan["llamacpp-engine"]
+        assert (engine.get("build_string") or engine["build"]) == "h12", engine
+        assert engine["base_url"] == channel.as_uri(), engine
+        llama = plan["llama.cpp"]
+        assert llama["version"] == LLAMA_CPP_VERSIONS[ECOSYSTEM], llama
+        assert llama["base_url"] == RUNTIME_CHANNEL, llama
+        for absent in ("laya-engine", "laya", "pytorch"):
+            assert absent not in plan, (spec, absent)
 
 
 def _assert_laya_solves(conda: str, channel: Path, *, python: str, solver: str) -> None:
     """A bare install resolves the whole Laya stack, with the runtimes from this ecosystem only;
     the AirLLM selector (`--engine airllm` -> safetensors) never matches a decision model."""
     plan = _dry_run_link_records(
-        conda, channel, LAYA_MODEL, python=python, solver=solver, env=FULL_REPODATA
+        conda,
+        channel,
+        f"{LAYA_MODEL}[build=laya_*]",
+        python=python,
+        solver=solver,
+        env=FULL_REPODATA,
     )
     build = plan[LAYA_MODEL].get("build_string") or plan[LAYA_MODEL]["build"]
     assert build.startswith(LAYA_BUILD_PREFIX), plan[LAYA_MODEL]
@@ -893,6 +1002,175 @@ def _assert_roster_solves(
         assert dep in report, (dep, sorted(report))
 
 
+# The Whisper model and the whisper.cpp runtime it resolves, and the constraint a whisper.cpp
+# build that vendors its own ggml uses to keep llama.cpp out of its environment.
+WHISPER_RUNTIME = ("whisper-base-en", "whisper.cpp >=1.8.4")
+WHISPER_VENDORED_GGML = "llama.cpp <0.0.0a0"
+
+
+def _spec_matches(spec: str, record: dict) -> bool:
+    """Whether a solved or searched package record satisfies a MatchSpec string."""
+    from conda.models.match_spec import MatchSpec
+
+    return MatchSpec(spec).match(
+        {
+            "name": record["name"],
+            "version": record["version"],
+            "build": record.get("build_string") or record["build"],
+            "build_number": record["build_number"],
+        }
+    )
+
+
+def _runtime_record(conda: str, name: str, version: str, build: str) -> dict:
+    """The runtime channel's exact repodata record for one solved package."""
+    spec = f"{name}={version}={build}"
+    search = subprocess.run(
+        [
+            conda,
+            "search",
+            "--json",
+            "--override-channels",
+            "-c",
+            RUNTIME_CHANNEL,
+            "--platform",
+            _host_subdir(),
+            spec,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    records = json.loads(search.stdout)[name]
+    assert len(records) == 1, (spec, records)
+    record = records[0]
+    assert record["version"] == version and record["build"] == build, (spec, record)
+    return record
+
+
+def _assert_whisper_llama_coexistence(
+    conda: str, channel: Path, *, python: str, solver: str
+) -> None:
+    """Whisper and llama.cpp models share an environment exactly when the ecosystem's whisper.cpp
+    links the same shared libllama that llama.cpp does. pkgs/main whisper.cpp 1.9.5 depends on
+    `libllama >=0.6.0,<0.6.1.0a0`, which llama.cpp 0.6.0 also uses. conda-forge whisper.cpp vendors
+    its own ggml and constrains `llama.cpp <0.0.0a0`, so the two runtimes cannot be installed
+    together. The expectation follows the selected whisper.cpp's repodata, not the ecosystem name,
+    and this conflict comes from the runtimes, not from our model-format mutex."""
+    whisper = _dry_run_link_records(
+        conda, channel, *WHISPER_RUNTIME, python=python, solver=solver
+    )["whisper.cpp"]
+    bge = _dry_run_link_records(
+        conda, channel, "bge-small-en", python=python, solver=solver
+    )
+    build = whisper.get("build_string") or whisper["build"]
+    runtime_spec = f"whisper.cpp={whisper['version']}={build}"
+    record = _runtime_record(conda, "whisper.cpp", whisper["version"], build)
+
+    vendored = WHISPER_VENDORED_GGML in record.get("constrains", [])
+    libllama = [d for d in record["depends"] if d.split()[0] == "libllama"]
+    if vendored:
+        assert not _spec_matches(WHISPER_VENDORED_GGML, bge["llama.cpp"]), bge
+    else:
+        # A whisper.cpp that neither vendors ggml nor links libllama is a new layout; fail
+        # loudly rather than guess whether it coexists with llama.cpp.
+        assert libllama and "libllama" in bge, (record, sorted(bge))
+    shared = not vendored and all(
+        _spec_matches(spec, bge["libllama"]) for spec in libllama
+    )
+
+    if shared:
+        _assert_whisper_llama_shared(
+            conda, channel, runtime_spec, libllama, python=python, solver=solver
+        )
+        print(
+            f"PASS: {runtime_spec} shares libllama {bge['libllama']['version']} with "
+            f"llama.cpp {LLAMA_CPP_VERSIONS[ECOSYSTEM]}; Whisper and llama.cpp models coexist"
+        )
+        return
+
+    why = WHISPER_VENDORED_GGML if vendored else f"{libllama} vs bge's libllama"
+    if solver == "classic":
+        # Classic's hint graph omits constrains, so its error cannot name llama.cpp. The exact
+        # runtime record and each model's solo solve were checked above; require the refusal.
+        try:
+            _dry_run_link_records(
+                conda,
+                channel,
+                "whisper-base-en",
+                runtime_spec,
+                "bge-small-en",
+                python=python,
+                solver=solver,
+            )
+        except subprocess.CalledProcessError as exc:
+            error = json.loads(exc.stdout)
+            assert (
+                isinstance(error, dict)
+                and error.get("exception_name") == "UnsatisfiableError"
+            ), (exc.stdout, exc.stderr)
+        else:
+            raise AssertionError(f"{runtime_spec} ({why}) must exclude llama.cpp")
+    else:
+        assert _solve_fails(
+            conda,
+            channel,
+            *WHISPER_RUNTIME,
+            "bge-small-en",
+            reason="llama.cpp",
+            python=python,
+            solver=solver,
+        )
+    print(
+        f"PASS: {runtime_spec} ({why}) refuses llama.cpp; Whisper needs its own environment"
+    )
+
+
+def _assert_whisper_llama_shared(
+    conda: str,
+    channel: Path,
+    runtime_spec: str,
+    libllama: list[str],
+    *,
+    python: str,
+    solver: str,
+) -> None:
+    """The combined Whisper + llama.cpp solve resolves one libllama for both runtimes, every
+    runtime from this ecosystem's channel, and both engines from our channel."""
+    try:
+        plan = _dry_run_link_records(
+            conda,
+            channel,
+            "whisper-base-en",
+            runtime_spec,
+            "bge-small-en",
+            python=python,
+            solver=solver,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise AssertionError(
+            f"{runtime_spec} links libllama ({libllama}) and must coexist with llama.cpp",
+            exc.stdout,
+            exc.stderr,
+        ) from exc
+    # The plan is keyed by package name, and an environment holds one record per name, so a
+    # libllama here is the only libllama, shared by whisper.cpp and llama.cpp.
+    assert "libllama" in plan, sorted(plan)
+    shared = plan["libllama"]
+    assert all(_spec_matches(spec, shared) for spec in libllama), (libllama, shared)
+    whisper = plan["whisper.cpp"]
+    assert runtime_spec == (
+        f"whisper.cpp={whisper['version']}="
+        f"{whisper.get('build_string') or whisper['build']}"
+    ), (runtime_spec, whisper)
+    llama = plan["llama.cpp"]
+    assert llama["version"] == LLAMA_CPP_VERSIONS[ECOSYSTEM], llama
+    for name in ("libllama", "llama.cpp", "whisper.cpp"):
+        assert plan[name]["base_url"] == RUNTIME_CHANNEL, (name, plan[name])
+    for name in ("llamacpp-engine", "whispercpp-engine"):
+        assert plan[name]["base_url"] == channel.as_uri(), (name, plan[name])
+
+
 def _assert_engine_variants(
     conda: str, channel: Path, *, python: str, solver: str
 ) -> None:
@@ -903,13 +1181,13 @@ def _assert_engine_variants(
         for record in _subdir_records(channel, "noarch", name)
     }
     cpu = _dry_run_link_records(
-        conda, channel, "onnx-engine[build=h_cpu_9]", python=python, solver=solver
+        conda, channel, "onnx-engine[build=h_cpu_10]", python=python, solver=solver
     )
     runtime = cpu["onnxruntime"]
     assert (runtime.get("build_string") or runtime["build"]).endswith("_cpu"), runtime
     assert (
         "onnxruntime >=1.22.2,<2 *_cpu"
-        in engines[("onnx-engine", "h_cpu_9")]["depends"]
+        in engines[("onnx-engine", "h_cpu_10")]["depends"]
     ), engines
 
     cuda_env = {"CONDA_OVERRIDE_CUDA": "12.9"}
@@ -917,7 +1195,7 @@ def _assert_engine_variants(
         cuda = _dry_run_link_records(
             conda,
             channel,
-            "onnx-engine[build=h_cuda_10]",
+            "onnx-engine[build=h_cuda_11]",
             python="3.12",
             solver=solver,
             env=cuda_env,
@@ -928,9 +1206,9 @@ def _assert_engine_variants(
         assert "_cuda" in cuda_build and not cuda_build.endswith("_cpu"), runtime
         assert (
             ONNX_CUDA_PINS[ECOSYSTEM]
-            in engines[("onnx-engine", "h_cuda_10")]["depends"]
+            in engines[("onnx-engine", "h_cuda_11")]["depends"]
         ), engines
-        for engine, runtime_flavor in (("h_cpu_9", "cuda"), ("h_cuda_10", "cpu")):
+        for engine, runtime_flavor in (("h_cpu_10", "cuda"), ("h_cuda_11", "cpu")):
             glob = ONNX_CUDA_GLOBS[ECOSYSTEM] if runtime_flavor == "cuda" else "*_cpu"
             assert _solve_fails(
                 conda,
@@ -946,7 +1224,7 @@ def _assert_engine_variants(
     # Defaults CUDA vLLM supports linux-64. Overrides prove solving, not execution.
     if _host_subdir() == "linux-64":
         assert (
-            "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda9")]["depends"]
+            "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda10")]["depends"]
         ), engines
         models = ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b")
         # Classic needs 40-70 minutes per model to solve a mixed vLLM + llama.cpp environment
@@ -987,99 +1265,7 @@ def _assert_engine_variants(
             env=cuda_env,
         )
 
-    # Defaults binaries vendor conflicting ggml files independently of our mutex.
-    if solver == "classic":
-        from conda.models.match_spec import MatchSpec
-
-        # Classic's hint graph omits constrains. Check the exact runtime requirement
-        # and each model's successful solve before requiring their combined refusal.
-        whisper = _dry_run_link_records(
-            conda,
-            channel,
-            "whisper-base-en",
-            "whisper.cpp >=1.8.4",
-            python=python,
-            solver=solver,
-        )["whisper.cpp"]
-        bge = _dry_run_link_records(
-            conda, channel, "bge-small-en", python=python, solver=solver
-        )
-        build = whisper.get("build_string") or whisper["build"]
-        runtime_spec = f"whisper.cpp={whisper['version']}={build}"
-        search = subprocess.run(
-            [
-                conda,
-                "search",
-                "--json",
-                "--override-channels",
-                "-c",
-                RUNTIME_CHANNEL,
-                "--platform",
-                _host_subdir(),
-                runtime_spec,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        records = json.loads(search.stdout)["whisper.cpp"]
-        assert len(records) == 1, records
-        record = records[0]
-        assert record["version"] == whisper["version"] and record["build"] == build, (
-            record
-        )
-
-        # Older whisper.cpp builds vendor ggml and constrain llama.cpp away; newer ones link a
-        # shared libllama instead. Either way the runtime must reject bge's llama.cpp stack.
-        def _matches(spec: str, dep: dict) -> bool:
-            return MatchSpec(spec).match(
-                {
-                    "name": dep["name"],
-                    "version": dep["version"],
-                    "build": dep.get("build_string") or dep["build"],
-                    "build_number": dep["build_number"],
-                }
-            )
-
-        constraint = "llama.cpp <0.0.0a0"
-        libllama = [d for d in record["depends"] if d.split()[0] == "libllama"]
-        if constraint in record.get("constrains", []):
-            assert not _matches(constraint, bge["llama.cpp"]), bge["llama.cpp"]
-        else:
-            assert libllama and "libllama" in bge, (record, sorted(bge))
-            assert not any(_matches(spec, bge["libllama"]) for spec in libllama), (
-                libllama,
-                bge["libllama"],
-            )
-        try:
-            _dry_run_link_records(
-                conda,
-                channel,
-                "whisper-base-en",
-                runtime_spec,
-                "bge-small-en",
-                python=python,
-                solver=solver,
-            )
-        except subprocess.CalledProcessError as exc:
-            error = json.loads(exc.stdout)
-            assert (
-                isinstance(error, dict)
-                and error.get("exception_name") == "UnsatisfiableError"
-            ), (exc.stdout, exc.stderr)
-        else:
-            raise AssertionError("Whisper's defaults runtime must exclude llama.cpp")
-    else:
-        assert _solve_fails(
-            conda,
-            channel,
-            "whisper-base-en",
-            "whisper.cpp >=1.8.4",
-            "bge-small-en",
-            reason="llama.cpp",
-            python=python,
-            solver=solver,
-        )
+    _assert_whisper_llama_coexistence(conda, channel, python=python, solver=solver)
 
 
 def _assert_platform_default(
@@ -1217,12 +1403,15 @@ def main(argv: list[str] | None = None) -> int:
     _assert_qwen7b_collapse(channel)
     _assert_airllm_repodata(channel)
     _assert_laya_repodata(channel)
+    _assert_decision_gguf_repodata(channel)
     with _phase("roster solves"):
         _assert_roster_solves(conda, channel, **solving)
     with _phase("airllm solves"):
         _assert_airllm_solves(conda, channel, **solving)
     with _phase("laya solves"):
         _assert_laya_solves(conda, channel, **solving)
+    with _phase("decision gguf solves"):
+        _assert_decision_gguf_solves(conda, channel, **solving)
     with _phase("engine variants"):
         _assert_engine_variants(conda, channel, **solving)
 
@@ -1266,11 +1455,11 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = _normalized_record(json.loads(records[0].read_text(encoding="utf-8")))
-        expected_gguf_number = 1118
+        expected_gguf_number = 1119
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
-        assert "llamacpp-engine 0.3.0 h11" in record["depends"]
+        assert "llamacpp-engine 0.3.0 h12" in record["depends"]
         files = record["files"]
         pointers = [path for path in files if path.endswith("/conda-model.json")]
         assert pointers == ["share/conda-model/qwen2.5-0.5b/conda-model.json"]
@@ -1288,14 +1477,14 @@ def main(argv: list[str] | None = None) -> int:
             json.loads(app_records[0].read_text(encoding="utf-8"))
         )
         assert app_record["version"] == "2.1.0"
-        assert app_record["build_number"] == 12
-        assert "conda-model-runtime 0.1.0 py_11" in app_record["depends"]
+        assert app_record["build_number"] == 13
+        assert "conda-model-runtime 0.1.0 py_12" in app_record["depends"]
         assert "qwen2.5-0.5b 1.0.0 gguf_q4km_*" in app_record["depends"]
 
         for package, expected_build_number in (
-            ("conda-model-runtime", 11),
-            ("conda-model-plugin", 14),
-            ("llamacpp-engine", 11),
+            ("conda-model-runtime", 12),
+            ("conda-model-plugin", 15),
+            ("llamacpp-engine", 12),
         ):
             package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))
             assert len(package_records) == 1, package_records
@@ -1306,9 +1495,9 @@ def main(argv: list[str] | None = None) -> int:
                 package_record
             )
             if package == "conda-model-plugin":
-                assert "conda-model-runtime 0.1.0 py_11" in package_record["depends"]
+                assert "conda-model-runtime 0.1.0 py_12" in package_record["depends"]
             if package == "llamacpp-engine":
-                assert "conda-model-runtime 0.1.0 py_11" in package_record["depends"]
+                assert "conda-model-runtime 0.1.0 py_12" in package_record["depends"]
             if package == "conda-model-runtime":
                 command_files = {
                     PurePosixPath(path.replace("\\", "/")).name
@@ -1355,7 +1544,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
             weight_record = _normalized_record(
                 json.loads(weight_records[0].read_text(encoding="utf-8"))
             )
-            assert weight_record["build_number"] == 10
+            assert weight_record["build_number"] == 11
             assert "qwen2.5-0.5b 1.0.0 gguf_q4km_74a4da8_*" in weight_record["depends"]
             relative_model = model.relative_to(prefix).as_posix()
             assert relative_model in {

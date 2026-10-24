@@ -1,0 +1,62 @@
+schema_version: 1
+context:
+  name: lev
+  version: 1.0.0
+  default_quant: q4_k_m
+  pointer_file: ${{ "conda-model.json" if quant == default_quant else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
+  quant_token: ${{ quant | lower | replace("_", "") }}
+  content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
+  rebuild: 1
+  # A native GGUF decision model: llama.cpp is its only engine, so every build carries the format
+  # tier, and +100 marks the default quant.
+  build_number: ${{ rebuild + 1000 + (100 if quant == default_quant else 0) }}
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+build:
+  number: ${{ build_number }}
+  string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
+  # Ecosystem-only build (AGENTS.md): conda-forge's llama.cpp predates decision support.
+  skip: ecosystem == "forge"
+  script:
+  - if: unix
+    then: python "$RECIPE_DIR/build.py" ${{ pointer_file }}
+  - if: win
+    then: python "%RECIPE_DIR%\build.py" ${{ pointer_file }}
+  - if: unix
+    then:
+    - mkdir -p "$PREFIX/bin"
+    - cp "$RECIPE_DIR/pre-unlink.sh" "$PREFIX/bin/.lev-pre-unlink.sh"
+    - chmod +x "$PREFIX/bin/.lev-pre-unlink.sh"
+  - if: win
+    then:
+    - if not exist "%PREFIX%\Scripts" mkdir "%PREFIX%\Scripts"
+    - copy /Y "%RECIPE_DIR%\pre-unlink.bat" "%PREFIX%\Scripts\.lev-pre-unlink.bat"
+requirements:
+  host:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_12
+  run:
+  - llamacpp-engine ==0.3.0 h12
+  run_constraints:
+  - model-format ==1.0 ${{ format }}_*
+  - __gpu_mem >=4
+  ignore_run_exports:
+    by_name:
+    - python
+    - python_abi
+about:
+  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} decision
+    pointer for ${{ load_from_file(pointer_file)["engine"] }}
+  license: Apache-2.0
+  homepage: https://huggingface.co/ggml-org/lev-GGUF
+tests:
+- script:
+  - cm --help
+  - if: unix
+    then: test -f "$PREFIX/share/conda-model/lev/conda-model.json"
+  - if: win
+    then: if not exist "%PREFIX%\share\conda-model\lev\conda-model.json" exit 1
+  requirements:
+    run:
+    - conda-model-runtime ==0.1.0 py_12

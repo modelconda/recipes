@@ -2,11 +2,16 @@ schema_version: 1
 context:
   name: laya-en-421m
   version: 1.0.0
-  pointer_file: conda-model.json
-  quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
+  # The interim laya build keeps conda-model.json; the llama.cpp GGUF builds use
+  # conda-model-gguf-<quant>.json.
+  pointer_file: ${{ "conda-model.json" if format == "laya" else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
+  quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 3
-  build_number: ${{ rebuild + (1000 if format == "laya" else 0) + (100 if quant == "f16" else 0) }}
+  rebuild: 6
+  # The interim laya build is the default (+1000) on both channels. The GGUF builds (main channel
+  # only) matched it on probes.json (scripts/parity.py) but stay explicit-only until llama-server
+  # accepts every request Laya's app accepts. +100 marks each format's preferred quant.
+  build_number: ${{ rebuild + (1000 if format == "laya" else 0) + (100 if quant in ("f16", "q8_0") else 0) }}
 package:
   name: ${{ name }}
   version: ${{ version }}
@@ -16,6 +21,9 @@ source:
 build:
   number: ${{ build_number }}
   string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
+  # Ecosystem-only builds (AGENTS.md): conda-forge's llama.cpp predates decision support.
+  # `ecosystem` is tested last, so the laya build's rendered variant is the same on both channels.
+  skip: format == "gguf" and ecosystem == "forge"
   script:
   - if: unix
     then:
@@ -31,9 +39,12 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-runtime ==0.1.0 py_11
+  - conda-model-runtime ==0.1.0 py_12
   run:
-  - laya-engine ==0.1.0 h3
+  - if: format == "laya"
+    then: laya-engine ==0.1.0 h6
+  - if: format == "gguf"
+    then: llamacpp-engine ==0.3.0 h12
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   ignore_run_exports:
@@ -49,9 +60,9 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\laya-en-421m\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-runtime ==0.1.0 py_11
+    - conda-model-runtime ==0.1.0 py_12
 about:
-  homepage: https://huggingface.co/convaiinnovations/laya
-  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer for ${{ load_from_file(pointer_file)["engine"] }} (interim)
+  homepage: ${{ "https://huggingface.co/convaiinnovations/laya" if format == "laya" else "https://huggingface.co/ggml-org/Laya-GGUF" }}
+  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer for ${{ load_from_file(pointer_file)["engine"] }}${{ " (interim)" if format == "laya" else "" }}
   license: ${{ load_from_file(pointer_file)["license"] }}
   license_file: LICENSE

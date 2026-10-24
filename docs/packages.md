@@ -45,12 +45,12 @@ validates that choice and may select only a platform or accelerator build within
 
 | Package | Format → runtime | Hardware gate | Platforms | Demonstrates |
 |---|---|---|---|---|
-| `llamacpp-engine` | GGUF → `llama.cpp` | none (CPU/Metal/CUDA) | all | The baseline: one engine, every OS, no gate. |
+| `llamacpp-engine` | GGUF → `llama.cpp` (`pkgs/main` 0.6.0; conda-forge 10751) | none (CPU/Metal/CUDA) | all | The baseline: one engine, every OS, no gate. On the main channel it also answers the `decision` task: `llama.cpp` 0.6.0's `llama-server` serves `/v1/systemone`. |
 | `onnx-engine` | ONNX → `onnxruntime` | `__cuda` picks `h_cuda_*` vs `h_cpu_*` build | all | A hardware *axis* on the engine — the higher build number prefers CUDA when its runtime is compatible, otherwise CPU remains available. |
 | `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon (`mlx-lm` is `osx-arm64`-only on both channels). |
 | `vllm-engine` | GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64`, Python 3.11/3.12 | Requires a CUDA build of vLLM from the channel's ecosystem. Other platforms and GPU-less hosts cannot install this engine. NVIDIA execution is not verified in this POC. |
 | `airllm-engine` | safetensors → `conda-model-airllm` → `airllm` (+ `pytorch`; `mlx`, `psutil` on osx-arm64) | none on the engine; each model declares a **per-layer** `__gpu_mem` floor | `linux-64`, `osx-arm64` | Layer-streaming inference: a model too large for the GPU still runs, one decoder layer at a time. `run` only (no `chat`/`serve`): per-token time ≈ model bytes ÷ disk bandwidth. A per-subdir dependency bundle with no code of its own; the `conda-model-airllm` adapter it depends on does the run. The first run splits the checkpoint into shared, refcounted layer shards in the cache. AirLLM on macOS always uses its Llama-only MLX class. NVIDIA execution is not verified in this POC. |
-| `laya-engine` — **interim → `llamacpp-engine`** | laya → `conda-model-laya` → `laya` (+ `pytorch`) | none (CPU, MPS or CUDA through pytorch's own builds) | all | The first **interim engine** (see [package-authoring](package-authoring.md#interim-and-standard-engines)): it wraps Laya's reference runtime for the `decision` task until llama.cpp supports Laya checkpoints in a release, at which point the same model package gains GGUF builds and this engine is deprecated. `noarch: generic`, with no code of its own; the `conda-model-laya` adapter does the work. `run`/`decide` and `serve` (`/v1/systemone`, laya's own app); no `chat`. |
+| `laya-engine` — **interim → `llamacpp-engine`** | laya → `conda-model-laya` → `laya` (+ `pytorch`) | none (CPU, MPS or CUDA through pytorch's own builds) | all | The first **interim engine** (see [package-authoring](package-authoring.md#interim-and-standard-engines)): it wraps Laya's reference runtime for the `decision` task, and is `laya-en-421m`'s default engine on both channels. llama.cpp 0.6.0 on `pkgs/main` runs Laya, so `laya-en-421m` also has opt-in GGUF builds there. The default moves to them once a released `llama-server` accepts every request Laya's app accepts. `noarch: generic`, with no code of its own; the `conda-model-laya` adapter does the work. `run`/`decide` and `serve` (`/v1/systemone` and `/v1/systemone/batch`, laya's own app); no `chat`. |
 | `whispercpp-engine` | ggml → `whisper.cpp` | none | all | `whisper.cpp` is on both channels for **every** target subdir, including `win-64` — no Windows gap here. |
 
 ## Models
@@ -68,7 +68,7 @@ pointer. Models with no upstream MLX/GPTQ conversion, and the format-locked embe
 models below, stay single-format on purpose. That non-fungibility is the demo.
 
 Defaults are build-number preferences among candidates available to the solve. The pinned
-llama.cpp 0.3.0.10760 is included in `current_repodata.json`, so the GGUF default resolves without
+llama.cpp 0.6.0 is included in `current_repodata.json`, so the GGUF default resolves without
 a full-index retry. Use an explicit build glob when the format matters. On Apple Silicon the classic
 solver weighs tracked features before build numbers, and MLX's NumPy dependency pulls in the `nomkl`
 feature, so a bare classic solve can pick MLX over the higher GGUF tier.
@@ -105,9 +105,19 @@ feature, so a bare classic solve can pick MLX over the higher GGUF tier.
 **Decision** — System One models that read a *state* and answer typed questions (`choice`,
 `score`, `noul`) with calibrated probabilities in one forward pass; nothing is generated:
 
+The GGUF decision builds are **main-channel only**: they need `llama-server`'s `/v1/systemone`,
+which ships in `pkgs/main` `llama.cpp` 0.6.0, and conda-forge's newest `llama.cpp` predates it
+(see AGENTS.md, "Ecosystem-only builds"). On a GGUF decision model, `decide` starts a temporary
+`llama-server` and `serve` runs one in the foreground. That endpoint takes llama-server's request
+shape, which is narrower than Laya's app (see the README's "GGUF on llama.cpp" section).
+
 | Package | Format / task | Engine | Build variants | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|---|---|
-| `laya-en-421m` | laya / decision | laya (interim) | `laya_f16_*` (default) | — | all | The English root checkpoint of `convaiinnovations/laya` (421M parameters, F16, ~843 MB). `conda model decide laya-en-421m "I was charged twice" --choice department=billing,technical,shipping` prints a table of answers; `conda model serve` exposes `/v1/systemone`. Its pointer's `layout` field arranges the flat weights into the `tokenizer/` + `encoder/` tree Laya loads. The repo's `multilingual/` and `typed-decisions/` checkpoints are different weights and will be separate packages. |
+| `laya-en-421m` | laya or GGUF / decision | laya (interim); llamacpp | `laya_f16_*` (default, both channels); main only: `gguf_q80_*`, `gguf_bf16_*` (opt-in) | — | all | The English root checkpoint of `convaiinnovations/laya` (421M parameters). The default `laya_f16_*` build (~843 MB of safetensors) runs on the interim `laya-engine`. The GGUF builds (`ggml-org/Laya-GGUF`, Q8_0 ~449 MB and BF16 ~844 MB) matched it on a fixed probe set (`scripts/parity.py`) but are selected only with `[build=gguf_*]` or `--engine llamacpp`, until `llama-server` accepts Laya's request shape. `conda model decide laya-en-421m "I was charged twice" --choice department=billing,technical,shipping` prints a table of answers; `conda model serve` exposes `/v1/systemone`. |
+| `julia-1` | GGUF / decision | llamacpp | `gguf_q80_*` (default), `gguf_bf16_*` | — | all (main only) | A small Laya-type decision model (ModernBERT; Q8_0 ~168 MB). |
+| `kev-0.8b` | GGUF / decision | llamacpp | `gguf_q80_*` (default), `gguf_bf16_*` | — | all (main only) | A decoder-based (`qwen35`) decision model, Q8_0 ~812 MB. Give it task-specific instructions (`--ask`): it routes poorly on a bare question ID. |
+| `kev-4b` | GGUF / decision | llamacpp | `gguf_q4km_*` (default), `gguf_q80_*` | 4 GB | all (main only) | The larger Kev, Q4_K_M ~3.0 GB. |
+| `lev` | GGUF / decision | llamacpp | `gguf_q4km_*` (default), `gguf_q80_*` | 4 GB | all (main only) | A `qwen35` decision model that reads options from labels and answers `noul` on a 9-step rating scale, Q4_K_M ~3.0 GB. |
 
 ## The format mutex is opt-in
 
@@ -120,9 +130,13 @@ only when `model-format` is **explicitly present** in the solve: named on the co
 `doc-summarizer` does). Selecting a specific format is otherwise a per-model build glob
 (`qwen2.5-0.5b[build=gguf_*]`), not an env-wide switch.
 
-Current defaults builds of `whisper.cpp` conflict with `llama.cpp` and `libllama` because they
-vendor the same ggml files. Whisper and llama.cpp models therefore need separate environments,
-even without the format mutex.
+Whether Whisper and llama.cpp models can share an environment depends on the ecosystem's
+`whisper.cpp` build. On the main channel, `whisper.cpp 1.9.5` links the same shared `libllama`
+(`>=0.6.0,<0.6.1`) as `llama.cpp 0.6.0`, so the two runtimes install together without
+overlapping files. conda-forge's newest `whisper.cpp` (1.9.3) still vendors its own ggml and
+constrains `llama.cpp <0.0.0a0`, and `llama.cpp 10751` constrains `whisper.cpp` the same way.
+On the forge channel, Whisper and llama.cpp models therefore need separate environments, even
+without the format mutex.
 
 ## Consumer apps
 

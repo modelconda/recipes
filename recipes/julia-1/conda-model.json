@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "model_id": "julia-1",
+  "format": "gguf",
+  "quant": "q8_0",
+  "engine": "llamacpp-engine",
+  "task": "decision",
+  "interface": "systemone/v1",
+  "license": "Apache-2.0",
+  "source_revision": "16fee17949206fbf58da9347daea44d792a81211",
+  "weights_subpath": "Julia-1-Q8_0.gguf",
+  "files": [
+    {
+      "filename": "Julia-1-Q8_0.gguf",
+      "source_url": "https://huggingface.co/ggml-org/Julia-1-GGUF/resolve/16fee17949206fbf58da9347daea44d792a81211/Julia-1-Q8_0.gguf",
+      "source_sha256": "1ea6a7e87156eeeda88cb7a36a61265b37ba7b993897b7289b99aea5b5e47069",
+      "size_bytes": 168166496
+    }
+  ]
+}

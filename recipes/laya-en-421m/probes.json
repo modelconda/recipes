@@ -1,0 +1,156 @@
+[
+  {
+    "id": "billing-route",
+    "state": "Customer: I was charged twice for my order and nobody answers the phone.",
+    "questions": {
+      "department": {
+        "type": "choice",
+        "instructions": "department",
+        "criteria": ["billing", "technical", "shipping"]
+      }
+    }
+  },
+  {
+    "id": "billing-angry",
+    "state": "Customer: I was charged twice for my order and nobody answers the phone.",
+    "questions": {
+      "angry": {"type": "noul", "instructions": "The customer is angry."}
+    }
+  },
+  {
+    "id": "billing-urgency",
+    "state": "Customer: I was charged twice for my order and nobody answers the phone.",
+    "questions": {
+      "urgency": {
+        "type": "score",
+        "instructions": "How urgent is this?",
+        "criteria": ["can wait", "this week", "today", "right now"]
+      }
+    }
+  },
+  {
+    "id": "shipping-route",
+    "state": "My package was marked as delivered three days ago but it never arrived at my door.",
+    "questions": {
+      "department": {
+        "type": "choice",
+        "instructions": "Which team should handle this message?",
+        "criteria": ["billing", "technical", "shipping"]
+      }
+    }
+  },
+  {
+    "id": "technical-route",
+    "state": "The app crashes every time I open the settings page after the latest update.",
+    "questions": {
+      "department": {
+        "type": "choice",
+        "instructions": "Which team should handle this message?",
+        "criteria": {
+          "billing": "payments, refunds and invoices",
+          "technical": "bugs, crashes and login problems",
+          "shipping": "deliveries and tracking"
+        }
+      }
+    }
+  },
+  {
+    "id": "refund-wanted",
+    "state": "I would like my money back for the headphones, they stopped working after a week.",
+    "questions": {
+      "refund": {"type": "noul", "instructions": "The customer asks for a refund."}
+    }
+  },
+  {
+    "id": "praise-not-complaint",
+    "state": "Just wanted to say the new update is fantastic and support solved my issue in minutes. Thank you!",
+    "questions": {
+      "complaint": {"type": "noul", "instructions": "The message is a complaint."}
+    }
+  },
+  {
+    "id": "sentiment-score",
+    "state": "The hotel room was clean and the staff were friendly, but breakfast was cold and overpriced.",
+    "questions": {
+      "sentiment": {
+        "type": "score",
+        "instructions": "How positive is this review overall?",
+        "criteria": ["very negative", "negative", "positive", "very positive"]
+      }
+    }
+  },
+  {
+    "id": "topic-choice",
+    "state": "The central bank raised interest rates by half a point to fight inflation, its third increase this year.",
+    "questions": {
+      "topic": {
+        "type": "choice",
+        "instructions": "What is the topic of this news story?",
+        "criteria": ["sports", "economy", "technology", "politics", "health"]
+      }
+    }
+  },
+  {
+    "id": "spam-check",
+    "state": "Congratulations! You have won a free cruise. Click the link and enter your card number to claim your prize now.",
+    "questions": {
+      "spam": {"type": "noul", "instructions": "This message is spam or a scam."}
+    }
+  },
+  {
+    "id": "severity-score",
+    "state": "Our production database is down and no customer can log in. Every minute costs us revenue.",
+    "questions": {
+      "severity": {
+        "type": "score",
+        "instructions": "How severe is this incident?",
+        "criteria": ["minor", "moderate", "major", "critical"]
+      }
+    }
+  },
+  {
+    "id": "structured-state",
+    "state": {
+      "customer": "Dana",
+      "plan": "premium",
+      "message": "I cannot reset my password, the reset email never arrives."
+    },
+    "questions": {
+      "department": {
+        "type": "choice",
+        "instructions": "Which team should handle this ticket?",
+        "criteria": ["billing", "technical", "shipping"]
+      }
+    }
+  },
+  {
+    "id": "spanish-route",
+    "state": "Cliente: me cobraron dos veces el mismo pedido y nadie responde el teléfono.",
+    "questions": {
+      "department": {
+        "type": "choice",
+        "instructions": "Which team should handle this message?",
+        "criteria": ["billing", "technical", "shipping"]
+      }
+    }
+  },
+  {
+    "id": "german-angry",
+    "state": "Kunde: Das ist jetzt das dritte Mal, dass meine Lieferung zu spät kommt. Ich bin wirklich wütend.",
+    "questions": {
+      "angry": {"type": "noul", "instructions": "The customer is angry."}
+    }
+  },
+  {
+    "id": "cancel-intent",
+    "state": "Please close my account at the end of this month, I found a cheaper provider.",
+    "questions": {
+      "intent": {
+        "type": "choice",
+        "instructions": "What does the customer want?",
+        "criteria": ["cancel", "upgrade", "downgrade", "ask a question"]
+      },
+      "churn": {"type": "noul", "instructions": "The customer is leaving."}
+    }
+  }
+]

@@ -3,16 +3,16 @@ package:
   name: llamacpp-engine
   version: 0.3.0
 build:
-  number: 11
-  string: h11
+  number: 12
+  string: h12
   noarch: generic
 requirements:
   run:
   - if: ecosystem == "main"
-    then: llama.cpp >=0.3.0.10760,<0.3.0.10761
+    then: llama.cpp >=0.6.0,<0.6.1
   - if: ecosystem == "forge"
     then: llama.cpp >=10751,<10752
-  - conda-model-runtime ==0.1.0 py_11
+  - conda-model-runtime ==0.1.0 py_12
 tests:
 - script: llama-cli --version
 about:

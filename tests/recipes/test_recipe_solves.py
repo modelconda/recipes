@@ -11,7 +11,7 @@ import pytest
 
 @pytest.fixture
 def recipe_solves() -> dict[str, Any]:
-    return runpy.run_path(Path(__file__).parents[1] / "scripts" / "test_recipes.py")
+    return runpy.run_path(Path(__file__).parents[2] / "scripts" / "test_recipes.py")
 
 
 @pytest.mark.parametrize(

@@ -73,7 +73,7 @@ class Comparison:
     reason: str = ""
 
 
-# --- comparison (pure; unit-tested in tests/test_parity.py) ------------------------------------
+# --- comparison (pure; unit-tested in tests/recipes/test_parity.py) ------------------------------------
 
 
 def _top(probabilities: dict[str, float]) -> str:

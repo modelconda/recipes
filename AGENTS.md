@@ -2,6 +2,13 @@
 
 Guidance for AI agents working in this repo.
 
+## Before proposing a model, read the admission strategy
+
+[docs/explanation/model-strategy.md](docs/explanation/model-strategy.md) decides whether a model can
+join and which tier of change it needs. It also records settled decisions: format and quant tokens,
+upstream variants, `layout`, hardware floors and licenses. Don't relitigate a recorded decision
+without new evidence; if you change one, update that page in the same commit.
+
 ## Channel policy: one blessed ecosystem per channel, nothing else
 
 The same recipe tree builds **two channels**, one per ecosystem:
@@ -101,8 +108,10 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
   string embeds it, so a bump shifts every variant (e.g. `gguf_q4km_<hash>_1111` → `_1112`).
 - **Engine / runtime / app recipes** (`llamacpp-engine`, `conda-model-runtime`, `mlx-engine`,
   `vllm-engine`, `conda-model-plugin`, `conda-model-airllm`, `airllm-engine`, `conda-model-laya`,
-  `laya-engine`, `doc-summarizer`, …): bump `build.number` **and** the `build.string` token that encodes it (`h4` → `h5`,
-  `py_4` → `py_5`).
+  `laya-engine`, `conda-model-diffusers`, `diffusers-engine`, `doc-summarizer`, …): bump
+  `build.number` **and** the `build.string` token that encodes it (`h4` → `h5`, `py_4` → `py_5`).
+  Engines with a CUDA and a CPU build (`onnx-engine`, `diffusers-engine`) bump both and keep the
+  CUDA build one higher (`h_cuda_1`/`h_cpu_0` → `h_cuda_2`/`h_cpu_1`).
 - **Propagate:** when you bump a package, update every recipe that pins that package's exact
   build (`conda-model-runtime 0.1.0 py_5`, `llamacpp-engine 0.3.0 h5`) and bump those recipes
   too. Wildcard pins (`qwen2.5-0.5b 1.0.0 gguf_q4km_*`) need no change. The AirLLM chain is
@@ -110,7 +119,10 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
   `conda-model-airllm 0.1.0 py_N`) → the AirLLM model builds (pin `airllm-engine 0.1.0 hN`). The Laya
   chain is the same shape: runtime → `conda-model-laya` (pins `conda-model-runtime 0.1.0 py_N`) →
   `laya-engine` (pins `conda-model-laya 0.1.0 py_N`) → `laya-en-421m` (pins
-  `laya-engine 0.1.0 hN`).
+  `laya-engine 0.1.0 hN`). The diffusers chain is runtime → `conda-model-diffusers` (pins
+  `conda-model-runtime 0.1.0 py_N`) → `diffusers-engine` (pins `conda-model-diffusers 0.1.0 py_N`)
+  → `z-image-turbo` (pins `diffusers-engine ==0.1.0` by version only, so the solver can pick the
+  CUDA or CPU build; bump `rebuild` when the engine changes anyway).
 - **Update hardcoded expectations:** `scripts/test_recipes.py` and `README.md` assert concrete
   build numbers/strings, and the standalone manifests (`standalone/*/pixi.toml`) pin exact
   `doc-summarizer` and `qwen2.5-0.5b-weights` builds; update them to the new rendered values in
@@ -121,6 +133,21 @@ the artifact already in `./channel/` (or leaving stale cached repodata). Bumping
 solver prefer the fixed build over the old one and keeps the channel self-consistent. Canonical
 examples: `115bd0a` ("Propagate the updated runtime through the model roster") and `dddbc02`
 ("Update llama.cpp pin and single-turn invocation").
+
+## Solver build preferences are not guarantees
+
+Build numbers express preferences, not mandatory selections. Classic minimizes tracked features
+before build numbers, and dependency choices can also affect its result. In the `pkgs/main`
+linux-64 CUDA probe, classic selected the CPU engine build even with CUDA 12.9 and Python
+3.12. The specific reason for that selection has not been established; do not attribute it to
+tracked features or a particular dependency without evidence.
+
+For diffusers, `scripts/test_recipes.py` accepts either engine build for a classic CUDA solve,
+requires the CUDA engine for libmamba's CUDA probe, and checks that a selected CUDA engine pulls
+CUDA PyTorch. When CUDA is required, explicitly request `diffusers-engine[build=h_cuda_*]` alongside
+the model and verify the resolved builds; a higher build number alone is not a guarantee. Keep
+[the model strategy](docs/explanation/model-strategy.md#build-selection) and user documentation in
+sync with these limitations.
 
 ## Interim engines: ship early models now, swap to a standard engine later
 
@@ -145,7 +172,10 @@ on the standard engine and deprecate the interim one. The full lifecycle is in
   `conda-model-<runtime>` adapter → a `<runtime>-engine` dependency bundle. The public surface is
   `conda model run`/`decide`/`serve MODEL` and `cm`; the runtime reads the installed pointer and
   uses the target environment's Python in isolated mode to run the adapter module. Adding or
-  retiring an interim engine should not grow `conda-model-runtime`.
+  retiring an interim engine should not grow `conda-model-runtime`. A standard runtime that is a
+  Python library with no CLI uses the same adapter layout without the library recipe:
+  `diffusers-engine` pulls `diffusers` and `pytorch` straight from the ecosystem and runs them
+  through `conda-model-diffusers`. It is a standard engine, not an interim one.
 - **Swap via builds, not renames or versions.** Moving to a standard engine adds new format builds to
   the existing model recipe and bumps `rebuild`. Change the model version only when the upstream
   weights change.

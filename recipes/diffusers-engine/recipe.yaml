@@ -1,0 +1,42 @@
+schema_version: 1
+context:
+  name: diffusers-engine
+  version: 0.1.0
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+build:
+  # The CUDA build has a higher build number, but selection is preferred, not guaranteed. Request
+  # diffusers-engine[build=h_cuda_*] when CUDA is required and verify the resolved engine and
+  # PyTorch builds. Without __cuda only the CPU build is installable (osx-arm64 gets MPS from it).
+  number: ${{ 2 if cuda_enabled else 1 }}
+  string: ${{ "h_cuda_2" if cuda_enabled else "h_cpu_1" }}
+  noarch: generic
+requirements:
+  run:
+  - conda-model-diffusers ==0.1.0 py_2
+  - if: not cuda_enabled
+    then: pytorch
+  - if: cuda_enabled and ecosystem == "main"
+    then: pytorch * gpu_cuda*
+  - if: cuda_enabled and ecosystem == "forge"
+    then: pytorch * cuda*
+  - if: cuda_enabled
+    then: __cuda >=12
+  # Qwen3 text encoders (z-image-turbo) need transformers 4.51+.
+  - transformers >=4.51
+  - accelerate
+  - safetensors
+  - pillow
+tests:
+- script:
+  - python -c "import diffusers, transformers, accelerate, PIL; from diffusers import DiffusionPipeline, ZImagePipeline"
+about:
+  summary: diffusers text-to-image engine contract for conda model packages
+  description: |
+    Standard engine for the `text-to-image` task. It runs the stock `diffusers` library from the
+    channel's own ecosystem (defaults/pkgs/main or conda-forge) through the conda-model-diffusers
+    adapter. The higher-numbered CUDA build is preferred, not guaranteed, when CUDA 12+ is present.
+    When CUDA is required, request `diffusers-engine[build=h_cuda_*]` and verify the resolved engine
+    and PyTorch builds. The CPU build covers Apple Silicon (MPS) and CPU-only machines.
+  repository: https://github.com/modelconda/recipes

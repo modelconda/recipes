@@ -1,0 +1,111 @@
+{
+  "schema_version": 2,
+  "model_id": "tiny-random-z-image",
+  "format": "diffusers",
+  "quant": "f32",
+  "engine": "diffusers-engine",
+  "task": "text-to-image",
+  "license": "Apache-2.0",
+  "source_revision": "25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd",
+  "weights_subpath": "",
+  "files": [
+    {
+      "filename": "text_encoder__model.safetensors",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/text_encoder/model.safetensors",
+      "source_sha256": "9a82e96548b102cbd9f201425e383a5a540b3b2570623826833b51e9cb744f3f",
+      "size_bytes": 154624
+    },
+    {
+      "filename": "transformer__diffusion_pytorch_model.safetensors",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/transformer/diffusion_pytorch_model.safetensors",
+      "source_sha256": "42eb0d472e0c50b9e4c4e4b81ff512deabe7d97b7f6a7ec77c9234345bb2ac65",
+      "size_bytes": 2834648
+    },
+    {
+      "filename": "vae__diffusion_pytorch_model.safetensors",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/vae/diffusion_pytorch_model.safetensors",
+      "source_sha256": "e4bf3120d6a689843fb8296a245bb43721a67a4df5e7e9fc8b93708d2cc9439b",
+      "size_bytes": 1535164
+    },
+    {
+      "filename": "model_index.json",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/model_index.json",
+      "source_sha256": "60da66bb4fb7efa53030c81d4dc33b0534108b82f18a11ea1e9c54d5083343ca",
+      "size_bytes": 399
+    },
+    {
+      "filename": "scheduler__scheduler_config.json",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/scheduler/scheduler_config.json",
+      "source_sha256": "efe92808bbcd7b55e78cfc847b6e26f6fb6b8f5264066dbfe10637c6919a680a",
+      "size_bytes": 482
+    },
+    {
+      "filename": "text_encoder__config.json",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/text_encoder/config.json",
+      "source_sha256": "2425bd8d485926f30e353732ab8e069f9a69c80ff7e0588822a63934a5ba1627",
+      "size_bytes": 823
+    },
+    {
+      "filename": "tokenizer__chat_template.jinja",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/tokenizer/chat_template.jinja",
+      "source_sha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+      "size_bytes": 4168
+    },
+    {
+      "filename": "tokenizer__merges.txt",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/tokenizer/merges.txt",
+      "source_sha256": "e0282db1d1a8fdcc99cbf1082869dd7bfaa2e2af2f7f8c837b2e1d4299738473",
+      "size_bytes": 1849
+    },
+    {
+      "filename": "tokenizer__tokenizer.json",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/tokenizer/tokenizer.json",
+      "source_sha256": "a3912381837816695a2d96ac2318133ebb61ef00dfb6f833e1f7bde8bb94767d",
+      "size_bytes": 27560
+    },
+    {
+      "filename": "tokenizer__tokenizer_config.json",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/tokenizer/tokenizer_config.json",
+      "source_sha256": "1802349e3766355b1d20294ee6311794271b1e634e58a2391eda065565cdb444",
+      "size_bytes": 301
+    },
+    {
+      "filename": "tokenizer__vocab.json",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/tokenizer/vocab.json",
+      "source_sha256": "3e66d164e63cfdef61f75d29813fea24b96ffd4d9a82963ab11f6eb70f780db5",
+      "size_bytes": 5547
+    },
+    {
+      "filename": "transformer__config.json",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/transformer/config.json",
+      "source_sha256": "34381202a338019e830bfe3b253a26f0be4381582f9994132cc9430c8f6cdc1c",
+      "size_bytes": 487
+    },
+    {
+      "filename": "vae__config.json",
+      "source_url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-z-image/resolve/25878e46f55a47d7286eb19ab3d47e8d8b3dfdfd/vae/config.json",
+      "source_sha256": "2182bf860c3a7f6ae771416465fcf702ed2bd1326552ac03d106b3fa69ca6c60",
+      "size_bytes": 761
+    }
+  ],
+  "layout": {
+    "text_encoder__model.safetensors": "text_encoder/model.safetensors",
+    "transformer__diffusion_pytorch_model.safetensors": "transformer/diffusion_pytorch_model.safetensors",
+    "vae__diffusion_pytorch_model.safetensors": "vae/diffusion_pytorch_model.safetensors",
+    "scheduler__scheduler_config.json": "scheduler/scheduler_config.json",
+    "text_encoder__config.json": "text_encoder/config.json",
+    "tokenizer__chat_template.jinja": "tokenizer/chat_template.jinja",
+    "tokenizer__merges.txt": "tokenizer/merges.txt",
+    "tokenizer__tokenizer.json": "tokenizer/tokenizer.json",
+    "tokenizer__tokenizer_config.json": "tokenizer/tokenizer_config.json",
+    "tokenizer__vocab.json": "tokenizer/vocab.json",
+    "transformer__config.json": "transformer/config.json",
+    "vae__config.json": "vae/config.json"
+  },
+  "generation": {
+    "num_inference_steps": 2,
+    "guidance_scale": 0.0,
+    "width": 64,
+    "height": 64
+  }
+}

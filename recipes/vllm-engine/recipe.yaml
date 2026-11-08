@@ -6,15 +6,15 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 build:
-  number: 10
-  string: cuda10
+  number: 11
+  string: cuda11
   noarch: generic
   skip: not (linux and x86_64)
 requirements:
   run:
   - vllm >=0.9.2,<1 cuda*
   - __cuda >=12
-  - conda-model-runtime ==0.1.0 py_12
+  - conda-model-runtime ==0.1.0 py_13
   run_constraints:
   - __gpu_mem >=16
 about:

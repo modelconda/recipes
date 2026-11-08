@@ -94,6 +94,136 @@ def test_solve_fails_requires_expected_solver_error(
     assert kwargs["env"]["RECIPE_SOLVE_INHERITED"] == "present"
 
 
+@pytest.mark.parametrize("subdir", ["linux-64", "win-64", "osx-arm64"])
+@pytest.mark.parametrize("solver", ["libmamba", "classic"])
+@pytest.mark.parametrize("ecosystem", ["main", "forge"])
+def test_diffusers_solve_python_and_platform(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    recipe_solves: dict[str, Any],
+    subdir: str,
+    solver: str,
+    ecosystem: str,
+) -> None:
+    check = recipe_solves["_assert_diffusers_solves"]
+    runtime = check.__globals__["CHANNELS"][ecosystem]
+    monkeypatch.setitem(check.__globals__, "RUNTIME_CHANNEL", runtime)
+    monkeypatch.setitem(check.__globals__, "_host_subdir", lambda: subdir)
+    calls: list[tuple[list[str], dict[str, Any]]] = []
+
+    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append((command, kwargs))
+        cuda = kwargs["env"]["CONDA_OVERRIDE_CUDA"]
+        names = {
+            **dict.fromkeys(
+                ("diffusers-engine", "conda-model-diffusers", "conda-model-runtime"),
+                tmp_path.as_uri(),
+            ),
+            **dict.fromkeys(check.__globals__["DIFFUSERS_RUNTIME"], runtime),
+        }
+        link = [
+            {"name": "z-image-turbo", "build": check.__globals__["DIFFUSERS_BUILD"]},
+            *(
+                {
+                    "name": name,
+                    "base_url": url,
+                    "build": (
+                        ("h_cuda_2" if cuda else "h_cpu_1")
+                        if name == "diffusers-engine"
+                        else ("cuda_0" if cuda else "cpu_0")
+                    ),
+                }
+                for name, url in names.items()
+            ),
+        ]
+        return subprocess.CompletedProcess(
+            command, 0, stdout=json.dumps({"actions": {"LINK": link}})
+        )
+
+    monkeypatch.setattr(subprocess, "run", run)
+    check("conda", tmp_path, python="3.13", solver=solver)
+    expected = [("", "3.13")]
+    if subdir != "osx-arm64":
+        expected.append(("12.9", "3.12"))
+    assert [
+        (
+            kwargs["env"]["CONDA_OVERRIDE_CUDA"],
+            next(
+                arg.removeprefix("python=")
+                for arg in command
+                if arg.startswith("python=")
+            ),
+        )
+        for command, kwargs in calls
+    ] == expected
+    for command, kwargs in calls:
+        assert command[command.index("--solver") + 1] == solver
+        assert command[-1] == "z-image-turbo"
+        assert kwargs["env"]["CONDA_REPODATA_FNS"] == "repodata.json"
+
+
+@pytest.mark.parametrize("ecosystem", ["main", "forge"])
+@pytest.mark.parametrize(
+    ("solver", "engine_build", "torch_build", "ok"),
+    [
+        ("classic", "h_cpu_1", "cpu_0", True),
+        ("classic", "h_cpu_1", "cuda_0", True),
+        ("classic", "h_cuda_2", "cuda_0", True),
+        ("libmamba", "h_cuda_2", "cuda_0", True),
+        ("libmamba", "h_cpu_1", "cpu_0", False),
+        ("classic", "h_cuda_2", "cpu_0", False),
+        ("libmamba", "h_cuda_2", "cpu_0", False),
+        ("classic", "h_other_2", "cuda_0", False),
+        ("libmamba", "h_other_2", "cuda_0", False),
+    ],
+)
+def test_diffusers_cuda_engine_selection(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    recipe_solves: dict[str, Any],
+    ecosystem: str,
+    solver: str,
+    engine_build: str,
+    torch_build: str,
+    ok: bool,
+) -> None:
+    check = recipe_solves["_assert_diffusers_solves"]
+    monkeypatch.setitem(check.__globals__, "_host_subdir", lambda: "linux-64")
+    runtime = check.__globals__["CHANNELS"][ecosystem]
+    monkeypatch.setitem(check.__globals__, "RUNTIME_CHANNEL", runtime)
+    calls: list[str] = []
+
+    def solve(*args: Any, **kwargs: Any) -> dict[str, dict]:
+        cuda = kwargs["env"]["CONDA_OVERRIDE_CUDA"]
+        calls.append(cuda)
+        plan = {
+            name: {"base_url": tmp_path.as_uri()}
+            for name in (
+                "diffusers-engine",
+                "conda-model-diffusers",
+                "conda-model-runtime",
+            )
+        }
+        plan.update(
+            {
+                name: {"base_url": runtime}
+                for name in check.__globals__["DIFFUSERS_RUNTIME"]
+            }
+        )
+        plan["z-image-turbo"] = {"build": check.__globals__["DIFFUSERS_BUILD"]}
+        plan["diffusers-engine"]["build"] = engine_build if cuda else "h_cpu_1"
+        plan["pytorch"]["build"] = torch_build if cuda else "cpu_0"
+        return plan
+
+    monkeypatch.setitem(check.__globals__, "_dry_run_link_records", solve)
+    if ok:
+        check("conda", tmp_path, python="3.13", solver=solver)
+    else:
+        with pytest.raises(AssertionError):
+            check("conda", tmp_path, python="3.13", solver=solver)
+    assert calls == ["", "12.9"]
+
+
 def _laya_link(channel: Path, runtime: str, **override: str) -> list[dict]:
     names = {
         **dict.fromkeys(
@@ -116,7 +246,7 @@ def _laya_link(channel: Path, runtime: str, **override: str) -> list[dict]:
     return [
         {
             "name": "laya-en-421m",
-            "build": "laya_f16_891102d_1101",
+            "build": "laya_f16_891102d_1107",
             "base_url": channel.as_uri(),
         },
         *({"name": name, "build": "0", "base_url": url} for name, url in names.items()),
@@ -173,8 +303,8 @@ def _gguf_decision_link(
 ) -> list[dict]:
     records = {
         name: {"build": build, "base_url": channel.as_uri()},
-        "llamacpp-engine": {"build": "h12", "base_url": channel.as_uri()},
-        "conda-model-runtime": {"build": "py_12", "base_url": channel.as_uri()},
+        "llamacpp-engine": {"build": "h13", "base_url": channel.as_uri()},
+        "conda-model-runtime": {"build": "py_13", "base_url": channel.as_uri()},
         "llama.cpp": {
             "build": "cpu_openblas_0",
             "version": "0.6.0",
@@ -211,8 +341,8 @@ def _gguf_decision_link(
             },
             False,
         ),
-        ({"llamacpp-engine": {"build": "h11", "base_url": "file:///x"}}, False),
-        ({"laya-engine": {"build": "h6", "base_url": "file:///x"}}, False),
+        ({"llamacpp-engine": {"build": "h12", "base_url": "file:///x"}}, False),
+        ({"laya-engine": {"build": "h7", "base_url": "file:///x"}}, False),
     ],
     ids=["main-ok", "old-llama-cpp", "third-channel", "old-engine", "laya-stack"],
 )
@@ -232,7 +362,7 @@ def test_gguf_decision_builds_resolve_llama_cpp_0_6_on_main(
         name: builds[0]
         for name, builds in check.__globals__["DECISION_GGUF_MODELS"].items()
     }
-    defaults["laya-en-421m"] = "gguf_q80_c06528c_106"
+    defaults["laya-en-421m"] = "gguf_q80_c06528c_107"
     specs: list[str] = []
 
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -244,7 +374,7 @@ def test_gguf_decision_builds_resolve_llama_cpp_0_6_on_main(
                 {
                     "name": name,
                     "version": "1.0.0",
-                    "build": "laya_f16_891102d_1106",
+                    "build": "laya_f16_891102d_1107",
                     "base_url": channel.as_uri(),
                 }
             ]
@@ -300,7 +430,7 @@ def test_bare_laya_gguf_default_only_under_classic_on_osx_arm64(
         name: builds[0]
         for name, builds in check.__globals__["DECISION_GGUF_MODELS"].items()
     }
-    defaults["laya-en-421m"] = "gguf_q80_c06528c_106"
+    defaults["laya-en-421m"] = "gguf_q80_c06528c_107"
 
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         name = command[-1].split("[", 1)[0]
@@ -536,7 +666,7 @@ def test_gguf_decision_builds_do_not_resolve_on_forge(
         spec = command[-1]
         specs.append(spec)
         if spec == "laya-en-421m":
-            link = [{"name": spec, "build": "laya_f16_891102d_1106"}]
+            link = [{"name": spec, "build": "laya_f16_891102d_1107"}]
             plan = {"actions": {"LINK": link}}
             return subprocess.CompletedProcess(command, 0, stdout=json.dumps(plan))
         error = {"exception_name": "PackagesNotFoundError", "message": spec}

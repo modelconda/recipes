@@ -1,7 +1,7 @@
 # Package authoring
 
 The local channel is built from checked-in recipes under `recipes/`.
-[The build script](../scripts/build_recipes.py) defines the recipe order, and
+[The build script](../scripts/build_recipes.py) discovers and builds them, and
 [the package catalog](packages.md) describes the models and engines.
 
 The runtime and plugin are `noarch: python` packages. Engine wrappers are metadata-only
@@ -155,6 +155,9 @@ qwen2.5-0.5b = "*"
 
 ## Author a model pointer
 
+Before writing a pointer, walk the [model admission strategy](explanation/model-strategy.md): it
+decides whether the model can join and which tier of change it needs.
+
 Each model format and quantization variant selects a checked-in pointer file. The selected pointer
 is the source of truth for package metadata, plugin prefetch, runtime materialization, and dispatch.
 Do not generate a second copy under `info/`. The build script loads that file through
@@ -191,8 +194,20 @@ schema bump: the validator keeps unknown keys, and checks these two whenever the
 - **`interface`**: the request/response contract the model serves, e.g. `"systemone/v1"` for a
   decision model. It is informational, and must be a non-empty string when present.
 
-A pointer whose format a Python engine loads (`safetensors`, `laya`) may never declare a `.py`
-file, even when the upstream repository ships helper scripts next to the weights.
+A diffusers pipeline is a whole directory tree (`model_index.json`, `scheduler/`, `text_encoder/`,
+`tokenizer/`, `transformer/`, `vae/`) in which several components share file names
+(`config.json`). Its pointer uses flat names `<dir>__<file>` (`transformer__config.json`) and a
+`layout` entry mapping each back to `<dir>/<file>`. `scripts/make_hf_pointer.py --flatten-layout`
+writes both from a Hugging Face revision; without the flag the script refuses a nested repository.
+A text-to-image pointer may also carry **`generation`** defaults (`num_inference_steps`,
+`guidance_scale`, `width`, `height`), which the diffusers adapter validates and the user's flags
+override. Keeping them in the pointer keeps the adapter model-agnostic, so a new diffusers model is a
+recipe-only change.
+
+A pointer whose format a Python engine loads (`safetensors`, `laya`, `diffusers`) may never declare
+a `.py` file, even when the upstream repository ships helper scripts next to the weights. The
+diffusers adapter also refuses any `model_index.json` component that is not a diffusers or
+transformers class, because diffusers would otherwise import it from the repository.
 
 The model license is a separate immutable recipe source. Rattler-build verifies its SHA-256 digest,
 the build checks its exact size, and the resulting package carries it under `info/licenses/`.
@@ -204,6 +219,9 @@ public standalone release still requires the repository license tracked by issue
 third-party license information.
 
 ## Add an engine
+
+A new engine is a tier 3 change in the [model admission strategy](explanation/model-strategy.md);
+check there first whether an existing engine and a pointer `layout` already cover the model.
 
 An engine package declares the real runtime it delegates to and depends on `conda-model-runtime`.
 Keep engine choice explicit in the model pointer. Hardware metadata may refuse a declared engine, but
@@ -251,6 +269,17 @@ the `decision` task with its own `decide` verb and `/v1/systemone` serve contrac
 Before writing any recipe, check every dependency on both ecosystems for each target subdir with
 `conda search --platform <subdir>`. Confirm that the PyPI name is really the model author's project.
 
+A standard runtime can also be a Python library with no CLI of its own. `diffusers-engine` is the
+worked example: `diffusers` and `pytorch` come straight from the ecosystem (no library recipe), and
+`conda-model-diffusers` (`engines/diffusers/`) is the adapter that turns the `text-to-image` run
+contract into a pipeline call. It follows the same adapter → engine layout as an interim engine but
+is not marked interim, because there is nothing to swap it to. When the ecosystem's default
+`pytorch` would be a CPU build on a CUDA machine, give the engine a CUDA build that outranks the CPU
+one and requires `__cuda` (the `onnx-engine` pattern), as `diffusers-engine`'s `h_cuda_*` build does.
+This expresses a preference, not a guarantee: classic has selected the CPU diffusers engine in a
+CUDA-enabled solve. Require an explicit engine build when CUDA is essential; see the
+[package catalog](packages.md#models).
+
 **2. Publish the model.** The model recipe uses the variant-matrix layout every model uses. Its
 interim build has its own format token, a pointer naming the interim engine, and the usual pinned
 revision and per-file digests. If the interim build is the only build, it can take the default
@@ -288,5 +317,5 @@ swap would change it, the contract was tied to the engine and needs fixing first
 
 `scripts/build_channel.py` remains for the wider historical model and solver demos. It hand-assembles
 artifacts and is not used by package tests, inference CI, or releases. New supported packages belong
-under `recipes/` and must be added to `scripts/build_recipes.py`. Both builders replace the ignored
+under `recipes/`; `scripts/build_recipes.py` discovers every recipe there. Both builders replace the ignored
 `./channel` directory. The legacy demo scripts detect when their larger catalog needs rebuilding.

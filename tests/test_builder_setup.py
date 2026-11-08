@@ -15,11 +15,11 @@ def test_builder_workflows_use_isolated_pinned_tool():
         )
     assert not (root / "scripts/install_rattler_build.py").exists()
     workflow = (root / ".github/workflows/e2e.yml").read_text()
-    # conda-e2e, airllm-cpu, laya-cpu and decision-gguf build with a conda-installed consumer
-    # stack plus the isolated pixi builder; mlx-e2e uses the locked pixi environment.
+    # conda-e2e, airllm-cpu, laya-cpu, decision-gguf and diffusers-cpu build with a conda-installed
+    # consumer stack plus the isolated pixi builder; mlx-e2e uses the locked pixi environment.
     assert (
         workflow.count(
             "run-install: false\n          cache: false\n          locked: false"
         )
-        == 4
+        == 5
     )

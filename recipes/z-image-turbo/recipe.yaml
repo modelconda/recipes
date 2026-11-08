@@ -1,0 +1,74 @@
+schema_version: 1
+context:
+  name: z-image-turbo
+  version: 1.0.0
+  pointer_file: conda-model.json
+  quant_token: ${{ quant | lower | replace("_", "") }}
+  content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
+  rebuild: 2
+  # One format and one quant: the default build (+1000 format tier, +100 quant tier).
+  build_number: ${{ rebuild + 1000 + 100 }}
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+source:
+  # The Hugging Face repo ships no LICENSE file; its card declares Apache-2.0, and the authors'
+  # GitHub repository carries the Apache-2.0 text (pinned commit, checked again in build.py).
+  url: https://raw.githubusercontent.com/Tongyi-MAI/Z-Image/c694496d9558dbfc16d5c777684fcc480493e830/LICENSE
+  file_name: Z-Image-LICENSE
+  sha256: c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+build:
+  number: ${{ build_number }}
+  string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
+  # diffusers-engine targets CUDA on linux-64 and win-64, and MPS on osx-arm64.
+  skip: not ((linux and x86_64) or (win and x86_64) or (osx and arm64))
+  script:
+  - if: unix
+    then:
+    - python "$RECIPE_DIR/build.py" ${{ pointer_file }}
+    - mkdir -p "$PREFIX/bin"
+    - cp "$RECIPE_DIR/pre-unlink.sh" "$PREFIX/bin/.z-image-turbo-pre-unlink.sh"
+    - chmod +x "$PREFIX/bin/.z-image-turbo-pre-unlink.sh"
+  - if: win
+    then:
+    - python "%RECIPE_DIR%\build.py" ${{ pointer_file }}
+    - if not exist "%PREFIX%\Scripts" mkdir "%PREFIX%\Scripts"
+    - copy /Y "%RECIPE_DIR%\pre-unlink.bat" "%PREFIX%\Scripts\.z-image-turbo-pre-unlink.bat"
+requirements:
+  host:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_13
+  run:
+  # Version-only pin: diffusers-engine has a CUDA and a CPU/MPS build, chosen by the solver.
+  - diffusers-engine ==0.1.0
+  run_constraints:
+  - model-format ==1.0 ${{ format }}_*
+  # With model CPU offload the peak is the bf16 transformer (~12.3 GB) plus activations. Metal
+  # reports about 0.75x unified memory, so 24 GiB there is roughly a 32 GB Mac.
+  - if: osx
+    then: __gpu_mem >=24
+  - if: not osx
+    then: __gpu_mem >=16
+  ignore_run_exports:
+    by_name:
+    - python
+    - python_abi
+tests:
+- script:
+  - cm --help
+  - if: unix
+    then: test -f "$PREFIX/share/conda-model/z-image-turbo/conda-model.json"
+  - if: win
+    then: if not exist "%PREFIX%\share\conda-model\z-image-turbo\conda-model.json" exit 1
+  requirements:
+    run:
+    - conda-model-runtime ==0.1.0 py_13
+about:
+  homepage: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer for ${{ load_from_file(pointer_file)["engine"] }} (text-to-image)
+  description: |
+    Z-Image-Turbo (Tongyi-MAI, 6B, 8-step distilled) as a diffusers pipeline. The pointer pins 19
+    files (about 32.8 GB) at a fixed revision; the first `conda model run` (or `conda model fetch`)
+    downloads and verifies them. The adapter loads the F32 checkpoint in bf16 on a GPU.
+  license: ${{ load_from_file(pointer_file)["license"] }}
+  license_file: Z-Image-LICENSE

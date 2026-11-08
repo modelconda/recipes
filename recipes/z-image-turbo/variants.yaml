@@ -1,0 +1,7 @@
+format:
+  - diffusers
+quant:
+  - f32
+zip_keys:
+  - - format
+    - quant

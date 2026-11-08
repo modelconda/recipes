@@ -15,6 +15,19 @@ written, so a pointer this script emits is one the runtime accepts.
 
 Weight files (``*.safetensors``) are listed first, so ``files[0]`` -- the file whose digest feeds
 the recipe's build-string content token -- is always a weight shard.
+
+Weights are always materialized flat, so a repository with subdirectories is refused by default. A
+diffusers pipeline (``transformer/``, ``text_encoder/``, ``vae/`` ...) passes ``--flatten-layout``:
+each nested file gets the flat name ``<dir>__<file>`` and a ``layout`` entry mapping it back to
+``<dir>/<file>`` (at most two path components, the runtime's layout contract)::
+
+    python scripts/make_hf_pointer.py \\
+        --repo Tongyi-MAI/Z-Image-Turbo --revision <40-char-commit> \\
+        --model-id z-image-turbo --format diffusers --quant f32 \\
+        --engine diffusers-engine --task text-to-image --license Apache-2.0 \\
+        --flatten-layout --exclude 'assets/*' \\
+        --generation '{"num_inference_steps": 9, "guidance_scale": 0.0}' \\
+        --output recipes/z-image-turbo/conda-model.json
 """
 
 from __future__ import annotations
@@ -37,7 +50,18 @@ from conda_model_runtime.ensure import validate_pointer  # noqa: E402
 from conda_model_runtime.exceptions import PointerValidationError  # noqa: E402
 
 HF = "https://huggingface.co"
-DEFAULT_EXCLUDE = (".gitattributes", "*.md", "LICENSE*", "*.png", "*.jpg")
+DEFAULT_EXCLUDE = (
+    ".gitattributes",
+    "*.md",
+    "LICENSE*",
+    "*.png",
+    "*.jpg",
+    "*.jpeg",
+    "*.webp",
+    "*.gif",
+    "*.pdf",
+)
+FLAT_SEPARATOR = "__"
 _REVISION = re.compile(r"[0-9a-f]{40}")
 _CHUNK = 1024 * 1024
 
@@ -64,12 +88,57 @@ def _get(url: str, attempts: int = 5):
     raise PointerGenerationError(f"GET {url} failed")
 
 
+_NEXT_LINK = re.compile(r'<([^>]+)>;\s*rel="next"')
+
+
 def _tree(repo: str, revision: str) -> list[dict]:
-    with _get(f"{HF}/api/models/{repo}/tree/{revision}") as response:
-        entries = json.load(response)
-    if not isinstance(entries, list):
-        raise PointerGenerationError(f"unexpected tree response for {repo}@{revision}")
-    return [entry for entry in entries if entry.get("type") == "file"]
+    """Every file at ``revision``, at any depth.
+
+    The listing is recursive: without ``recursive=true`` the Hub returns only the top level, and a
+    nested repository would silently produce a pointer missing most of its files. Large listings
+    are paginated through the ``Link: <...>; rel="next"`` header."""
+    url = f"{HF}/api/models/{repo}/tree/{revision}?recursive=true&expand=false"
+    files: list[dict] = []
+    while url:
+        with _get(url) as response:
+            entries = json.load(response)
+            link = response.headers.get("Link") or ""
+        if not isinstance(entries, list):
+            raise PointerGenerationError(
+                f"unexpected tree response for {repo}@{revision}"
+            )
+        files += [entry for entry in entries if entry.get("type") == "file"]
+        match = _NEXT_LINK.search(link)
+        url = match.group(1) if match else ""
+    return files
+
+
+def flatten(paths: list[str]) -> tuple[dict[str, str], dict[str, str]]:
+    """Flat filenames for repository paths: ``{path: filename}`` and the ``layout`` map back.
+
+    ``a/b`` becomes ``a__b`` with ``layout["a__b"] = "a/b"``; top-level files keep their names and
+    need no layout entry. Deeper paths, and flat names that collide, are refused."""
+    names: dict[str, str] = {}
+    layout: dict[str, str] = {}
+    seen: dict[str, str] = {}
+    for path in paths:
+        parts = path.split("/")
+        if len(parts) > 2:
+            raise PointerGenerationError(
+                f"{path} is nested more than one directory deep; a pointer layout holds at most "
+                "two path components"
+            )
+        name = FLAT_SEPARATOR.join(parts)
+        key = name.casefold()
+        if key in seen:
+            raise PointerGenerationError(
+                f"{path} and {seen[key]} flatten to the same filename {name!r}"
+            )
+        seen[key] = path
+        names[path] = name
+        if len(parts) == 2:
+            layout[name] = path
+    return names, layout
 
 
 def _hash_download(url: str) -> tuple[str, int]:
@@ -95,36 +164,42 @@ def build_pointer(args: argparse.Namespace) -> dict:
     entries = [
         e for e in _tree(args.repo, args.revision) if not _excluded(e["path"], exclude)
     ]
-    nested = [e["path"] for e in entries if "/" in e["path"]]
-    if nested:
+    if not entries:
         raise PointerGenerationError(
-            f"nested repository files are not supported by the pointer contract: {nested}"
+            f"no files left in {args.repo}@{args.revision} after exclusions"
+        )
+    nested = [e["path"] for e in entries if "/" in e["path"]]
+    if nested and not getattr(args, "flatten_layout", False):
+        raise PointerGenerationError(
+            "nested repository files need --flatten-layout (flat names plus a layout map): "
+            f"{nested}"
         )
     code = [e["path"] for e in entries if e["path"].lower().endswith(".py")]
     if code:
-        # AirLLM and transformers may load bundled code with trust_remote_code; never pin it.
+        # AirLLM, transformers and diffusers may load bundled code; never pin it.
         raise PointerGenerationError(
             f"repository ships Python files, refusing to pin: {code}"
         )
     entries.sort(key=lambda e: (not e["path"].endswith(".safetensors"), e["path"]))
+    names, layout = flatten([e["path"] for e in entries])
 
     files = []
     for entry in entries:
-        filename = entry["path"]
-        url = f"{HF}/{args.repo}/resolve/{args.revision}/{filename}"
+        path = entry["path"]
+        url = f"{HF}/{args.repo}/resolve/{args.revision}/{path}"
         lfs = entry.get("lfs")
         if lfs:
             sha256, size = lfs["oid"], lfs["size"]
         else:
-            print(f"hashing {filename} ...", file=sys.stderr)
+            print(f"hashing {path} ...", file=sys.stderr)
             sha256, size = _hash_download(url)
             if size != entry.get("size"):
                 raise PointerGenerationError(
-                    f"{filename}: downloaded {size} bytes, tree reports {entry.get('size')}"
+                    f"{path}: downloaded {size} bytes, tree reports {entry.get('size')}"
                 )
         files.append(
             {
-                "filename": filename,
+                "filename": names[path],
                 "source_url": url,
                 "source_sha256": sha256,
                 "size_bytes": size,
@@ -143,6 +218,16 @@ def build_pointer(args: argparse.Namespace) -> dict:
         "weights_subpath": files[0]["filename"] if len(files) == 1 else "",
         "files": files,
     }
+    if layout:
+        pointer["layout"] = layout
+    generation = getattr(args, "generation", None)
+    if generation:
+        try:
+            pointer["generation"] = json.loads(generation)
+        except json.JSONDecodeError as exc:
+            raise PointerGenerationError(f"--generation is not JSON: {exc}") from exc
+        if not isinstance(pointer["generation"], dict):
+            raise PointerGenerationError("--generation must be a JSON object")
     try:
         return validate_pointer(pointer)
     except PointerValidationError as exc:
@@ -161,6 +246,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--task", default="text-generation")
     parser.add_argument(
         "--exclude", action="append", metavar="GLOB", help="additional files to omit"
+    )
+    parser.add_argument(
+        "--flatten-layout",
+        action="store_true",
+        help="pin nested files as <dir>__<file> plus a layout map (diffusers pipelines)",
+    )
+    parser.add_argument(
+        "--generation",
+        metavar="JSON",
+        help="text-to-image defaults, e.g. '{\"num_inference_steps\": 9}'",
     )
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args(argv)

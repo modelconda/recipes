@@ -1,0 +1,33 @@
+schema_version: 1
+context:
+  name: conda-model-diffusers
+  version: 0.1.0
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+source:
+  path: ../../engines/diffusers
+build:
+  number: 2
+  string: py_2
+  noarch: python
+  script: python -m pip install . --no-deps --no-build-isolation -vv
+requirements:
+  host:
+  - python >=3.10
+  - pip
+  - setuptools >=61
+  run:
+  - python >=3.10
+  - conda-model-runtime ==0.1.0 py_13
+  # ZImagePipeline (z-image-turbo) arrived in diffusers 0.36.0; pkgs/main ships 0.39.0 and
+  # conda-forge 0.41.0, so the adapter sticks to the public DiffusionPipeline API.
+  - diffusers >=0.36
+tests:
+- script:
+  - python -I -m conda_model_diffusers --help
+  - python -c "import sys, conda_model_diffusers, conda_model_diffusers.cli; assert 'torch' not in sys.modules and 'diffusers' not in sys.modules"
+  - python -c "import os, pathlib; targetPython = pathlib.Path(os.environ['PREFIX']) / ('Scripts' if os.name == 'nt' else 'bin'); assert not any((targetPython / name).exists() for name in ('conda-model-diffusers', 'conda-model-diffusers.exe', 'conda-model-diffusers-script.py'))"
+about:
+  summary: diffusers adapter for conda model packages (pipeline layout, offline load, text-to-image)
+  repository: https://github.com/modelconda/recipes

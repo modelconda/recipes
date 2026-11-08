@@ -6,3 +6,4 @@ format:
   - ggml
   - safetensors
   - laya
+  - diffusers

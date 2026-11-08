@@ -12,7 +12,7 @@
 # `Library\bin` on Windows, `bin/` on POSIX). None of that is reachable without a real conda.
 #
 # Matrix -- four HONEST cells (x86 + ARM; macOS is ARM-only):
-#   Linux x86    ubuntu-latest        -> linux-64
+#   Linux x86    ubuntu-24.04         -> linux-64
 #   Linux ARM    ubuntu-24.04-arm     -> linux-aarch64
 #   Windows x86  windows-latest       -> win-64
 #   macOS ARM    macos-latest         -> osx-arm64
@@ -41,7 +41,7 @@ jobs:
       fail-fast: false  # one platform's failure must not mask the others
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             subdir: linux-64
           - os: ubuntu-24.04-arm
             subdir: linux-aarch64
@@ -187,7 +187,7 @@ jobs:
     # qwen2.5-0.5b, its one-time layer split into the shared cache, split reuse on a second run, and
     # GC of the derived split once the model is removed.
     name: airllm-cpu (linux-64)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
@@ -307,7 +307,7 @@ jobs:
     # golden probe through `cm decide` and through `cm serve`'s /v1/systemone, then remove it and
     # check that nothing is left behind.
     name: laya-cpu (linux-64)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
@@ -462,7 +462,7 @@ jobs:
     # `cm decide` golden checks through a temporary llama-server, one `cm serve` round trip, and
     # no llama-server left running afterwards.
     name: decision-gguf (linux-64, main channel)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
@@ -645,6 +645,127 @@ jobs:
           sleep 2
           if pgrep -a llama-server; then
             echo "FAIL: a llama-server process outlived its decision" >&2; exit 1
+          fi
+
+  diffusers-cpu:
+    # The text-to-image path on a GPU-less linux-64 runner, against each ecosystem: the diffusers
+    # engine (CPU build) from the recipe channel, stock diffusers + pytorch from the ecosystem, and
+    # a real ZImagePipeline run through `cm run` on a 4.5 MB random-weight test pipeline
+    # (tests/fixtures/tiny-random-z-image; a fixture pointer, not a published package). The
+    # 33 GB z-image-turbo build is only solved here, never downloaded.
+    name: diffusers-cpu (linux-64 / ${{ matrix.ecosystem }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ecosystem: main
+            os: ubuntu-24.04
+            channel: ./channel
+            runtime: defaults
+          - ecosystem: forge
+            os: ubuntu-latest
+            channel: ./channel-forge
+            runtime: conda-forge
+    env:
+      CONDA_MODEL_NO_VRAM_GATE: "1"
+      CONDA_MODEL_NO_PREFETCH: "1"
+      CONDA_MODEL_CACHE: ${{ github.workspace }}/conda-model-cache
+      FIXTURE: tiny-random-z-image
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up conda (base env, Python 3.13)
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-update-conda: true
+          python-version: "3.13"
+          activate-environment: base
+
+      - name: Accept Anaconda channel Terms of Service
+        run: |
+          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+
+      - name: Set up isolated build tool
+        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        with:
+          run-install: false
+          cache: false
+          locked: false
+          global-environments: |
+            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
+      - name: Build the ${{ matrix.ecosystem }} recipe-v1 channel
+        run: |
+          conda install -n base --yes --override-channels -c defaults "conda-package-handling"
+          python scripts/build_recipes.py --ecosystem "${{ matrix.ecosystem }}"
+
+      - name: z-image-turbo resolves the whole stack from this ecosystem
+        run: |
+          conda create -n zsolve --dry-run --json --override-channels \
+            -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" python=3.12 z-image-turbo \
+            > "$RUNNER_TEMP/zsolve.json"
+          python - "$RUNNER_TEMP/zsolve.json" <<'EOF'
+          import json, sys
+          link = {r["name"]: r for r in json.load(open(sys.argv[1]))["actions"]["LINK"]}
+          build = link["z-image-turbo"].get("build_string") or link["z-image-turbo"]["build"]
+          assert build.startswith("diffusers_f32_"), build
+          engine = link["diffusers-engine"].get("build_string") or link["diffusers-engine"]["build"]
+          assert engine == "h_cpu_1", engine  # no CUDA on this runner
+          for absent in ("llamacpp-engine", "airllm-engine", "laya-engine"):
+              assert absent not in link, absent
+          print(build, engine, link["diffusers"]["version"], link["pytorch"]["version"])
+          EOF
+
+      - name: Install the diffusers engine (CPU build)
+        run: |
+          conda create -n img -y --override-channels \
+            -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" python=3.12 diffusers-engine
+          conda list -n img diffusers-engine | grep -q h_cpu_1
+          prefix="$(conda info --base)/envs/img"
+          mkdir -p "$prefix/share/conda-model/$FIXTURE"
+          cp "tests/fixtures/$FIXTURE/conda-model.json" "$prefix/share/conda-model/$FIXTURE/"
+
+      - name: cm run writes a PNG and prints only its path
+        timeout-minutes: 20
+        run: |
+          out=$(conda run --no-capture-output -n img cm run "$FIXTURE" "a red fox in snow" \
+            -o "$RUNNER_TEMP/a.png" -- --seed 3 2>"$RUNNER_TEMP/a.err")
+          cat "$RUNNER_TEMP/a.err" >&2
+          [ "$out" = "$RUNNER_TEMP/a.png" ] || { echo "FAIL: stdout was '$out'" >&2; exit 1; }
+          grep -q "seed 3" "$RUNNER_TEMP/a.err"
+          out=$(conda run --no-capture-output -n img cm run "$FIXTURE" "a red fox in snow" \
+            -o "$RUNNER_TEMP/b.png" -- --seed 3)
+          [ "$out" = "$RUNNER_TEMP/b.png" ] || { echo "FAIL: stdout was '$out'" >&2; exit 1; }
+          conda run -n img python - "$RUNNER_TEMP/a.png" "$RUNNER_TEMP/b.png" <<'EOF'
+          import sys
+          from PIL import Image
+          a, b = (Image.open(path) for path in sys.argv[1:])
+          assert a.format == "PNG" and a.size == (64, 64), (a.format, a.size)
+          assert a.text["seed"] == "3" and a.text["model_id"] == "tiny-random-z-image", a.text
+          assert a.tobytes() == b.tobytes(), "the same seed gave a different image"
+          print("PNG", a.size, a.text["prompt"])
+          EOF
+
+      - name: Usage errors are refused before any load
+        run: |
+          if conda run -n img cm run "$FIXTURE" "fox" -- --steps 0; then
+            echo "FAIL: --steps 0 was accepted" >&2; exit 1
+          fi
+          if conda run -n img cm chat "$FIXTURE"; then
+            echo "FAIL: chat was accepted for a text-to-image model" >&2; exit 1
+          fi
+
+      - name: No temp layout trees are left behind
+        run: |
+          shopt -s nullglob
+          trees=("${TMPDIR:-/tmp}"/conda-model-diffusers-*)
+          if [ "${#trees[@]}" -ne 0 ]; then
+            echo "FAIL: temp layout trees survived: ${trees[*]}" >&2; exit 1
           fi
 
   mlx-e2e:

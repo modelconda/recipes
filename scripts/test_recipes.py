@@ -1123,7 +1123,7 @@ def _assert_roster_solves(
     """Native (host-subdir) solves for the wider roster. `__cuda` is a conda-core virtual package, so
     the gptq/vLLM refusal is testable here; `__gpu_mem` is a PLUGIN virtual package (absent from this
     bare solve), so the VRAM floors are vacuous and the floored models resolve -- the pixi-safe
-    property. Real low-VRAM refusal is exercised by the plugin's own suite (legacy test_poc.py)."""
+    property. Low-VRAM refusal by the plugin gate is covered in tests/plugin/test_plugin.py."""
     # Full repodata (FULL_REPODATA) so classic follows the build-number tier.
     bare7b = _dry_run_link_records(
         conda,

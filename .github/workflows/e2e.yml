@@ -651,7 +651,7 @@ jobs:
     # The text-to-image path on a GPU-less linux-64 runner, against each ecosystem: the diffusers
     # engine (CPU build) from the recipe channel, stock diffusers + pytorch from the ecosystem, and
     # a real ZImagePipeline run through `cm run` on a 4.5 MB random-weight test pipeline
-    # (tests/fixtures/tiny-random-z-image; a fixture pointer, not a published package). The
+    # (tests/recipes/fixtures/tiny-random-z-image; a fixture pointer, not a published package). The
     # 33 GB z-image-turbo build is only solved here, never downloaded.
     name: diffusers-cpu (linux-64 / ${{ matrix.ecosystem }})
     runs-on: ${{ matrix.os }}
@@ -728,7 +728,7 @@ jobs:
           conda list -n img diffusers-engine | grep -q h_cpu_1
           prefix="$(conda info --base)/envs/img"
           mkdir -p "$prefix/share/conda-model/$FIXTURE"
-          cp "tests/fixtures/$FIXTURE/conda-model.json" "$prefix/share/conda-model/$FIXTURE/"
+          cp "tests/recipes/fixtures/$FIXTURE/conda-model.json" "$prefix/share/conda-model/$FIXTURE/"
 
       - name: cm run writes a PNG and prints only its path
         timeout-minutes: 20

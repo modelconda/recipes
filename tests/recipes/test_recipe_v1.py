@@ -8,7 +8,7 @@ import pytest
 
 
 def test_application_graph_has_v1_recipes() -> None:
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     for name in (
         "conda-model-runtime",
         "conda-model-plugin",
@@ -24,7 +24,7 @@ def test_application_graph_has_v1_recipes() -> None:
 
 @pytest.mark.parametrize("name", ["laya-en-421m", "z-image-turbo"])
 def test_model_explicitly_installs_unlink_hooks(name) -> None:
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     recipe = (root / f"recipes/{name}/recipe.yaml").read_text()
     assert f".{name}-pre-unlink.sh" in recipe
     assert f".{name}-pre-unlink.bat" in recipe
@@ -36,7 +36,7 @@ def _render(subdir: str, names: tuple[str, ...], tmp_path: Path, *variant: str) 
     executable = shutil.which(os.environ.get("RATTLER_BUILD", "rattler-build"))
     if executable is None:
         pytest.skip("native rattler-build is not installed in the unit-test host")
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     command = [
         executable,
         "build",
@@ -93,7 +93,7 @@ def test_noarch_wrappers_preserve_supported_build_hosts(subdir, tmp_path) -> Non
     executable = shutil.which(os.environ.get("RATTLER_BUILD", "rattler-build"))
     if executable is None:
         pytest.skip("native rattler-build is not installed in the unit-test host")
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     command = [
         executable,
         "build",

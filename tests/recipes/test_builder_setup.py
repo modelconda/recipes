@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def test_builder_workflows_use_isolated_pinned_tool():
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     for name in ("tests.yml", "e2e.yml", "standalone-build.yml"):
         workflow = (root / ".github/workflows" / name).read_text()
         assert "install_rattler_build.py" not in workflow

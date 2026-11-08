@@ -10,7 +10,7 @@ import pytest
 
 
 def load_builder():
-    path = Path(__file__).resolve().parents[1] / "scripts/build_recipes.py"
+    path = Path(__file__).resolve().parents[2] / "scripts/build_recipes.py"
     spec = importlib.util.spec_from_file_location("build_recipes", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

@@ -209,8 +209,9 @@ The id `engines` is reserved case-insensitively for descriptor content under
 `share/conda-model/engines/`; never use `engines` or any case variant as a `model_id`. This portable
 rule keeps model and descriptor directories distinct on case-insensitive filesystems. Validate
 pointers with the runtime validator and the canonical repo-root
-[pointer JSON Schema](../schemas/conda-model.v2.schema.json). The runtime validator also enforces
-cross-field checks that JSON Schema cannot express.
+[pointer JSON Schema](../schemas/conda-model.v2.schema.json). The
+{download}`draft pointer CEP <../spec/ceps/cep-XXXX-model-pointer-files.md>` records the portable contract and
+the cross-field checks that JSON Schema cannot express.
 
 For a GGUF decision pointer, author `engine_args` with the shared helper rather than deriving a
 second set of flags in a recipe or runtime handler:
@@ -332,7 +333,9 @@ Keep descriptor bytes identical across target subdirs for each build. The ecosys
 its pinned runtime cannot execute them. When conda-forge publishes a verified compatible runtime,
 restore those paths together with the decision model builds and parity checks in #59. Other engines
 use identical descriptors in both ecosystems. Use placeholders and prefix-local binary lookup rather
-than absolute paths, build-host details, or channel-specific commands.
+than absolute paths, build-host details, or channel-specific commands. The
+{download}`draft engine-descriptor CEP <../spec/ceps/cep-XXXX-model-engine-descriptors.md>` specifies
+lookup order, validation, and launch behavior.
 
 ### Interim and standard engines
 

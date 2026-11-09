@@ -166,7 +166,7 @@ def test_import_is_safe_and_uses_shared_runtime(author, capsys):
 def test_discovers_all_ten_real_pointers_and_ignores_descriptors(author):
     selected = author.decision_pointers([])
     assert {
-        str(path.relative_to(ROOT / "recipes")) for path, _ in selected
+        path.relative_to(ROOT / "recipes").as_posix() for path, _ in selected
     } == DECISION_POINTERS
     assert len(selected) == 10
     assert all(pointer["files"][0]["source_sha256"] for _, pointer in selected)
@@ -362,7 +362,7 @@ def test_discovered_write_and_check_cover_all_ten_without_touching_other_files(
     assert author.main(["--write"]) == 0
     assert len(calls) == 10
     for path, original in before.items():
-        if str(path.relative_to(tmp_path / "recipes")) in DECISION_POINTERS:
+        if path.relative_to(tmp_path / "recipes").as_posix() in DECISION_POINTERS:
             pointer = json.loads(path.read_text())
             assert pointer.pop("engine_args") == ["--ctx-size", "2048"]
             assert pointer == json.loads(original)

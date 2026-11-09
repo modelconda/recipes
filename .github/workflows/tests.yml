@@ -57,6 +57,7 @@ jobs:
           persist-credentials: false
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
+          pixi-version: v0.74.0
           environments: dev
       - run: pixi run --locked --environment dev check
 
@@ -74,6 +75,7 @@ jobs:
           persist-credentials: false
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
+          pixi-version: v0.74.0
           environments: ${{ matrix.environment }}
       - run: pixi run --locked --environment ${{ matrix.environment }} test
 
@@ -90,6 +92,7 @@ jobs:
           persist-credentials: false
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
+          pixi-version: v0.74.0
           environments: package
           global-environments: |
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
@@ -115,6 +118,7 @@ jobs:
           persist-credentials: false
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
+          pixi-version: v0.74.0
           environments: package
           global-environments: |
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1

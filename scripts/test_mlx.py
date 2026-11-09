@@ -33,7 +33,7 @@ def main() -> int:
         prefix = Path(temporary) / "env"
         env = os.environ.copy()
         env.pop("CONDA_MODEL_PREFIX", None)
-        env["CONDA_MODEL_NO_PREFETCH"] = "1"
+        env.pop("CONDA_MODEL_PREFETCH", None)
         env["CONDA_MODEL_CACHE"] = str(Path(temporary) / "cache")
         subprocess.run(
             [

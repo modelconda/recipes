@@ -154,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     ecosystem = args.ecosystem
     model_names = sorted(
-        {path.parent.name for path in (ROOT / "recipes").glob("*/conda-model*.json")}
+        {path.parent.name for path in (ROOT / "recipes").glob("*/conda-model.json*")}
     )
     config = render_recipes(ecosystem)
     models = [

@@ -4,8 +4,8 @@ The local channel is built from checked-in recipes under `recipes/`.
 [The build script](../scripts/build_recipes.py) discovers and builds them, and
 [the package catalog](packages.md) describes the models and engines.
 
-The runtime and plugin are `noarch: python` packages. Engine wrappers are metadata-only
-packages that depend on the real runtimes from `defaults`. Each model build contains its selected
+The runtime and plugin are `noarch: python` packages. Engine wrappers carry launch descriptors and
+dependencies on the real runtimes from `defaults`. Each model build contains its selected
 pointer without weight files. Consumer applications depend on models and use the runtime for
 weight materialization and execution.
 
@@ -180,8 +180,8 @@ Each format or quantization is another build of the same model package, with its
 pointer, build string, digest, and size. It must not download the
 weight while building the conda package.
 
-Two optional pointer fields serve engines that need more than a flat directory. Neither requires a
-schema bump: the validator keeps unknown keys, and checks these two whenever they are present.
+Optional pointer fields add engine and provenance metadata without a schema bump. The validator
+keeps unknown keys and checks every known optional field when present.
 
 - **`layout`**: a map from a declared `filename` to a relative POSIX subpath of one or two
   components. Use it when the engine loads a nested checkpoint tree. Filenames stay single path
@@ -193,6 +193,43 @@ schema bump: the validator keeps unknown keys, and checks these two whenever the
   path may not double as a directory.
 - **`interface`**: the request/response contract the model serves, e.g. `"systemone/v1"` for a
   decision model. It is informational, and must be a non-empty string when present.
+- **`engine_args`**: the single source of model-specific launch flags for descriptor-driven `serve`
+  and llama.cpp's temporary decision server. Use an array of literal, non-empty argv strings, with
+  no NUL bytes or substitution. Do not use a shell command string. Model arguments must not select
+  binding, authentication, TLS, or a different model: `--host`, `--port`, `--api-key`,
+  `--api-key-file`, `--ssl-key-file`, `--ssl-cert-file`, `-m`, and `--model`, including their
+  `--flag=value` forms, are reserved for the descriptor and caller. The generic forbidden list is not
+  exhaustive for every engine; the llama-server decision path validates its own option vocabulary.
+- **`source_purl`**: optional provenance beginning with `pkg:`. It does not replace the source URL,
+  immutable revision, exact sizes, or hashes. In a Hugging Face PURL of the form
+  `pkg:huggingface/...@<rev>`, `<rev>` must equal `source_revision`. Do not add it to existing
+  pointers merely to populate the field.
+
+The id `engines` is reserved case-insensitively for descriptor content under
+`share/conda-model/engines/`; never use `engines` or any case variant as a `model_id`. This portable
+rule keeps model and descriptor directories distinct on case-insensitive filesystems. Validate
+pointers with the runtime validator and the canonical repo-root
+[pointer JSON Schema](../schemas/conda-model.v2.schema.json). The runtime validator also enforces
+cross-field checks that JSON Schema cannot express.
+
+For a GGUF decision pointer, author `engine_args` with the shared helper rather than deriving a
+second set of flags in a recipe or runtime handler:
+
+```bash
+python scripts/decision_engine_args.py --write
+python scripts/decision_engine_args.py --check
+```
+
+`--write` fills the checked-in decision pointers from their GGUF headers, fetched with HTTP Range
+requests. `--check` compares the committed arrays and exits non-zero on drift. Both modes use the
+same recommendation function as the launch guard: context is `min(header context, 8192)`; `laya` and
+`clef` also set batch and micro-batch to that context, while other decision types do not add batch
+flags. The decision guard accepts the equivalent `-c`, `-b`, and `-ub` aliases and underscore
+spellings, but rejects duplicate aliases and `--flag=value` syntax, which the pinned llama-server
+does not parse. Its pointer options are limited to these three flags, `--threads`,
+`--threads-batch`, `--gpu-layers` (and their native aliases), and `--offline`. Extra options go
+after the user's `--` and are deliberate overrides. Regenerate the arguments when an upstream
+revision changes, then follow the normal recipe build-number contract.
 
 A diffusers pipeline is a whole directory tree (`model_index.json`, `scheduler/`, `text_encoder/`,
 `tokenizer/`, `transformer/`, `vae/`) in which several components share file names
@@ -226,12 +263,76 @@ check there first whether an existing engine and a pointer `layout` already cove
 An engine package declares the real runtime it delegates to and depends on `conda-model-runtime`.
 Keep engine choice explicit in the model pointer. Hardware metadata may refuse a declared engine, but
 must not select another one. Every executable path must go through the runtime's prefix resolver so
-the same dispatch works in POSIX `bin`, Windows `Library/bin`, and Windows `Scripts` layouts.
+it works in POSIX `bin`, Windows `Library/bin`, and Windows `Scripts` layouts. Windows engines must
+provide native executables: `.bat` and `.cmd` wrappers are refused to avoid shell interpretation.
 
 Name an engine after the runtime it wraps (`llamacpp-engine`, `airllm-engine`), never after a task.
-One engine can serve several tasks: `llamacpp-engine` already serves text generation, vision and
-embeddings. The task lives in the pointer's `task` field and in the CLI and serve contract, both of
-which we own.
+One engine can support several tasks: `llamacpp-engine` has text generation and vision execution
+paths, and also bundles llama.cpp for solve-only embeddings. The task lives in the pointer's `task`
+field and in the CLI and serve contract, both of which we own.
+
+### Ship a serve descriptor
+
+Every engine package must install exactly one descriptor, even when it has no serve path:
+
+```text
+share/conda-model/engines/<engine>/conda-model-engine.json
+```
+
+Use `schema_version: 1`, set `engine` to the directory and package name, name the wrapped `runtime`,
+and provide a `serve` object keyed by exact pointer task. An engine with no server ships
+`"serve": {}`; this distinguishes a known engine without a serve path from an incomplete engine
+installation. Repository tests validate every checked-in descriptor with both the runtime validator
+and the canonical repo-root
+[engine descriptor JSON Schema](../schemas/conda-model-engine.v1.schema.json). Do not add Python to a
+`noarch: generic` engine's host requirements just to validate at build time.
+
+Each non-empty serve entry declares:
+
+- `binary`: one executable name, or `${PYTHON}` for the target environment's interpreter;
+- `args`: an argv template using only `${PYTHON}`, `${PREFIX}`, `${WEIGHTS}`, `${HOST}`, and
+  `${PORT}`, with no shell evaluation;
+- `protocol` and `endpoint`: the API base exposed by that task;
+- optional `auth`: exactly one of `{"flag": "--api-key"}` or `{"env": "ENV_NAME"}`; and
+- optional `extra_args`: a boolean defaulting to true.
+
+The proposed portable descriptor contract covers `schema_version`, `engine`, `runtime`, and `serve`.
+Conda-model adds optional `module`, `run`, and `chat` fields for its own execution paths. For a new
+engine implementing a supported task, package a Python adapter, set `module` to its dotted module
+name, and set the task's `run` mode to `python`. The runtime invokes it with the target prefix's
+Python in isolated mode, using the task-specific adapter hand-off; it does not need an engine-name
+handler. An engine with no run path should explicitly provide `"run": {}`; an absent `run` field is
+ambiguous and asks users to upgrade. The current native `run` and `chat` modes are built into the
+runtime and have a fixed vocabulary: adding another native mode requires a runtime and
+descriptor-vocabulary change, not just a descriptor. Do not invent an arbitrary verb DSL.
+
+For a decision server, conda-model additionally requires `run.decision` to be `python` or
+`systemone-server`. A Python decision server must use `${PYTHON}` as its binary and begin its
+arguments with `-I`, `-m`, the declared `module`, `serve`, `${PREFIX}`, `${WEIGHTS}`. The native mode
+must use `llama-server` with `-m`, `${WEIGHTS}` as its first arguments; it triggers the GGUF decision
+guard and must not select another model. Its other arguments may only set validated execution options:
+`--threads`, `--threads-batch`, `--gpu-layers` (or their native aliases), and `--offline`. Model,
+context, batch, and unknown options are refused; keep model-specific correctness flags in the pointer.
+Native decision authentication is either absent or `{"flag": "--api-key"}`. Both modes must also
+include `--host`, `${HOST}` and `--port`, `${PORT}` exactly once, so the server honors the requested
+bind address. Without the decision run metadata conda-model refuses to serve and instructs the user to
+upgrade the engine.
+The compatibility check runs before advertising a serve capability or fetching weights. These are
+conda-model extension requirements, not mandatory fields in the proposed portable serve contract. See
+[runtime and engine version skew](how-it-works.md#runtime-and-engine-version-skew) before relying on
+mixed client and engine versions.
+
+The serve launcher composes the resolved binary, descriptor template, authentication, pointer
+`engine_args`, and user flags in that order. Environment auth sets the child variable instead of
+adding argv. If `auth` is absent, requesting an API key must refuse; never launch an unauthenticated
+server instead. A missing descriptor must produce a reinstall instruction, not a hardcoded fallback.
+
+Keep descriptor bytes identical across target subdirs for each build. The ecosystem-branched
+`llamacpp-engine` is an exception across channels: its forge descriptor omits decision paths because
+its pinned runtime cannot execute them. When conda-forge publishes a verified compatible runtime,
+restore those paths together with the decision model builds and parity checks in #59. Other engines
+use identical descriptors in both ecosystems. Use placeholders and prefix-local binary lookup rather
+than absolute paths, build-host details, or channel-specific commands.
 
 ### Interim and standard engines
 

@@ -174,7 +174,7 @@ def test_checked_in_laya_probes_are_valid_requests(parity):
         request = decision.validate_request(
             {"state": probe["state"], "questions": probe["questions"]}
         )
-        decision.check_limits(request, "llamacpp-engine")
+        decision.check_limits(request, "systemone-server")
         types |= {question["type"] for question in probe["questions"].values()}
     assert types == {"choice", "noul", "score"}
     assert any(not isinstance(probe["state"], str) for probe in probes)

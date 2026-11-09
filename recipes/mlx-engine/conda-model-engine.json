@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "engine": "mlx-engine",
+  "runtime": "mlx-lm",
+  "run": {"text-generation": "mlx-generate"},
+  "chat": {"text-generation": "mlx-chat"},
+  "serve": {
+    "text-generation": {
+      "binary": "mlx_lm.server",
+      "args": ["--model", "${WEIGHTS}", "--host", "${HOST}", "--port", "${PORT}"],
+      "protocol": "openai",
+      "endpoint": "/v1"
+    }
+  }
+}

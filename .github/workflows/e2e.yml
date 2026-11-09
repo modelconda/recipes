@@ -59,7 +59,7 @@ jobs:
       # Keep `conda install` clean and fast: skip the plugin's OPTIONAL pre-transaction weights
       # pre-warm. Fetching is NOT an install concern -- weights are materialized on the run path by
       # ensure_weights, and we do it explicitly (and fail loudly) with `conda model fetch` below.
-      CONDA_MODEL_NO_PREFETCH: "1"
+      CONDA_MODEL_PREFETCH: "0"
       # Pin the content-addressed weights cache to a stable, cacheable location. Without this the
       # cache lives at `<conda-root>/conda-model-cache` (see runtime paths.cache_dir), whose path
       # varies by runner; pinning it here gives actions/cache a fixed target.
@@ -119,7 +119,7 @@ jobs:
         run: |
           # One solve pulls doc-summarizer -> qwen2.5-0.5b -> llamacpp-engine -> real llama.cpp
           # plus conda-model-runtime. There is no weight download here because
-          # CONDA_MODEL_NO_PREFETCH skips the optional pre-warm.
+          # CONDA_MODEL_PREFETCH=0 leaves the optional pre-warm disabled.
           conda create -n ml -y python=3.13
           conda install -n ml -c ./channel -c defaults --override-channels -y doc-summarizer
 
@@ -191,7 +191,7 @@ jobs:
     timeout-minutes: 90
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
-      CONDA_MODEL_NO_PREFETCH: "1"
+      CONDA_MODEL_PREFETCH: "0"
       # Deliberately NO CONDA_MODEL_CACHE: GC never sweeps an explicit override, and this job asserts
       # the derived split is reclaimed. The default cache is <conda-root>/conda-model-cache.
     defaults:
@@ -311,7 +311,7 @@ jobs:
     timeout-minutes: 60
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
-      CONDA_MODEL_NO_PREFETCH: "1"
+      CONDA_MODEL_PREFETCH: "0"
       # Deliberately NO CONDA_MODEL_CACHE: GC never sweeps an explicit override, and this job asserts
       # the weights are reclaimed. The default cache is <conda-root>/conda-model-cache.
       GOLDEN_STATE: "Customer: I was charged twice for my order and nobody answers the phone."
@@ -466,7 +466,7 @@ jobs:
     timeout-minutes: 90
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
-      CONDA_MODEL_NO_PREFETCH: "1"
+      CONDA_MODEL_PREFETCH: "0"
       CONDA_MODEL_CACHE: ${{ github.workspace }}/conda-model-cache
       GOLDEN_STATE: "Customer: I was charged twice for my order and nobody answers the phone."
       # Preflight (llama.cpp 0.6.0): Laya Q8_0 billing p=0.982, BF16 0.981, Julia-1 Q8_0 0.972.
@@ -670,7 +670,7 @@ jobs:
             runtime: conda-forge
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
-      CONDA_MODEL_NO_PREFETCH: "1"
+      CONDA_MODEL_PREFETCH: "0"
       CONDA_MODEL_CACHE: ${{ github.workspace }}/conda-model-cache
       FIXTURE: tiny-random-z-image
     defaults:
@@ -715,7 +715,7 @@ jobs:
           build = link["z-image-turbo"].get("build_string") or link["z-image-turbo"]["build"]
           assert build.startswith("diffusers_f32_"), build
           engine = link["diffusers-engine"].get("build_string") or link["diffusers-engine"]["build"]
-          assert engine == "h_cpu_1", engine  # no CUDA on this runner
+          assert engine == "h_cpu_3", engine  # no CUDA on this runner
           for absent in ("llamacpp-engine", "airllm-engine", "laya-engine"):
               assert absent not in link, absent
           print(build, engine, link["diffusers"]["version"], link["pytorch"]["version"])
@@ -725,7 +725,7 @@ jobs:
         run: |
           conda create -n img -y --override-channels \
             -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" python=3.12 diffusers-engine
-          conda list -n img diffusers-engine | grep -q h_cpu_1
+          conda list -n img diffusers-engine | grep -q h_cpu_3
           prefix="$(conda info --base)/envs/img"
           mkdir -p "$prefix/share/conda-model/$FIXTURE"
           cp "tests/recipes/fixtures/$FIXTURE/conda-model.json" "$prefix/share/conda-model/$FIXTURE/"

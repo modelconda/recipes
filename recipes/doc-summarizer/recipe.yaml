@@ -5,8 +5,8 @@ package:
 source:
   path: ../../apps/doc-summarizer
 build:
-  number: 14
-  string: py_14
+  number: 16
+  string: py_16
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
   python:
@@ -19,7 +19,7 @@ requirements:
   - setuptools >=61
   run:
   - python >=3.10
-  - conda-model-runtime ==0.1.0 py_13
+  - conda-model-runtime ==0.1.0 py_15
   - qwen2.5-0.5b ==1.0.0 gguf_q4km_*
   - model-format ==1.0 gguf_*
 tests:

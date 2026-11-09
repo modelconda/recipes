@@ -121,9 +121,11 @@ PyTorch.
 
 The GGUF decision builds are **main-channel only**: they need `llama-server`'s `/v1/systemone`,
 which ships in `pkgs/main` `llama.cpp` 0.6.0, and conda-forge's newest `llama.cpp` predates it
-(see AGENTS.md, "Ecosystem-only builds"). On a GGUF decision model, `decide` starts a temporary
-`llama-server` and `serve` runs one in the foreground. That endpoint takes llama-server's request
-shape, which is narrower than Laya's app (see the README's "GGUF on llama.cpp" section).
+(see AGENTS.md, "Ecosystem-only builds"). The forge `llamacpp-engine` descriptor omits both
+decision run and serve paths until that runtime supports them; tracked in #59. On a GGUF decision
+model, `decide` starts a temporary `llama-server` and `serve` runs one in the foreground. That
+endpoint takes llama-server's request shape, which is narrower than Laya's app (see the README's
+"GGUF on llama.cpp" section).
 
 | Package | Format / task | Engine | Build variants | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|---|---|

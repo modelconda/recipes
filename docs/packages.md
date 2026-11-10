@@ -189,6 +189,7 @@ Ollama cannot structurally serve a distributable tool that **depends on** a mode
 | Package | Depends on | Platforms | Demonstrates |
 |---|---|---|---|
 | `notes-qa` | `bge-small-en` + `qwen2.5-0.5b[gguf_q4km_*]` + `llamacpp-engine` + `faiss-cpu` + `pypdf` | unix (`linux-64`, `linux-aarch64`, `osx-arm64`) | Multi-model RAG in one solve, live; PDF ingestion. Its dependency graph now resolves on `win-64` too (`faiss-cpu`/`pypdf` are there), but the launcher payload is POSIX-only in this POC. |
+| `model-swap` | `llama-swap` 262 + `conda-model-runtime` + PyYAML; no model dependency | `linux-64`, `linux-aarch64`, `osx-arm64` (main only) | Independent consumer of the inventory, pointers and engine descriptors: generates a llama-swap hand-off for installed OpenAI-protocol models. See [serve many models](how-to/serve-many-models.md). Forge availability is tracked in conda-model-poc#79. |
 | `doc-summarizer` | `qwen2.5-0.5b[gguf_q4km_*]` → `llamacpp-engine` (+ `model-format 1.0 gguf_*`) | all | The canonical minimal application, and the governed-bundle example that opts into the gguf mutex. |
 | `report-writer` | `gemma-2-27b[gguf_*]` (floor 32 GB) + `llamacpp-engine` | all | Transitive VRAM refusal — install is refused for a 2nd-order dependency the user never named. |
 

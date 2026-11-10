@@ -1673,6 +1673,14 @@ def main(argv: list[str] | None = None) -> int:
     _assert_laya_repodata(channel)
     _assert_decision_gguf_repodata(channel)
     _assert_diffusers_repodata(channel)
+    swap_records = _subdir_records(channel, "noarch", "model-swap")
+    assert bool(swap_records) == (ECOSYSTEM == "main" and os.name != "nt"), swap_records
+    if swap_records:
+        assert len(swap_records) == 1, swap_records
+        dependencies = swap_records[0]["depends"]
+        assert "llama-swap 262" in dependencies, dependencies
+        assert "conda-model-runtime 0.1.0 py_15" in dependencies, dependencies
+        assert "__unix" in dependencies, dependencies
     with _phase("roster solves"):
         _assert_roster_solves(conda, channel, **solving)
     with _phase("airllm solves"):
@@ -1700,6 +1708,8 @@ def main(argv: list[str] | None = None) -> int:
         packages = ["conda-model-plugin", "doc-summarizer", "report-writer"]
         if os.name != "nt":
             packages.append("notes-qa")
+            if ECOSYSTEM == "main":
+                packages.append("model-swap")
         if args.include_model_weights:
             packages.append("qwen2.5-0.5b-weights")
         _run(
@@ -1876,6 +1886,8 @@ assert pointer["files"][0]["size_bytes"] == 491400032
 
         _in_prefix(conda, prefix, "cm", "--help")
         _in_prefix(conda, prefix, "doc-summarizer", "--help")
+        if ECOSYSTEM == "main" and os.name != "nt":
+            _in_prefix(conda, prefix, "model-swap", "--help")
         launcher_env = {
             **env,
             "CONDA_PREFIX": str(Path(temporary) / "unrelated"),

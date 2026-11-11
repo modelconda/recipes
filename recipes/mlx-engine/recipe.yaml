@@ -7,8 +7,8 @@ package:
   version: ${{ version }}
 build:
   skip: not (osx and arm64)
-  number: 14
-  string: h14
+  number: 15
+  string: h15
   noarch: generic
   script:
   - if: unix

@@ -7,7 +7,7 @@ context:
   pointer_file: ${{ "conda-model.json" if format == "laya" else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 9
+  rebuild: 10
   # The interim laya build is the default (+1000) on both channels. The GGUF builds (main channel
   # only) matched it on probes.json (scripts/parity.py) but stay explicit-only until llama-server
   # accepts every request Laya's app accepts. +100 marks each format's preferred quant.
@@ -44,7 +44,7 @@ requirements:
   - if: format == "laya"
     then: laya-engine ==0.1.0 h9
   - if: format == "gguf"
-    then: llamacpp-engine ==0.3.0 h15
+    then: llamacpp-engine ==0.3.0 h16
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   ignore_run_exports:

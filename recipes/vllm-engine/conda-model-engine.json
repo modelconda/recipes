@@ -8,6 +8,7 @@
       "binary": "vllm",
       "args": ["serve", "${WEIGHTS}", "--host", "${HOST}", "--port", "${PORT}"],
       "protocol": "openai",
+      "request_model": "${WEIGHTS}",
       "endpoint": "/v1",
       "auth": {"flag": "--api-key"}
     }

@@ -3,8 +3,8 @@ package:
   name: llamacpp-engine
   version: 0.3.0
 build:
-  number: 15
-  string: h15
+  number: 16
+  string: h16
   noarch: generic
   script:
   - if: unix

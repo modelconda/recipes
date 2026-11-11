@@ -9,6 +9,7 @@
       "binary": "mlx_lm.server",
       "args": ["--model", "${WEIGHTS}", "--host", "${HOST}", "--port", "${PORT}"],
       "protocol": "openai",
+      "request_model": "${WEIGHTS}",
       "endpoint": "/v1"
     }
   }

@@ -9,6 +9,7 @@
       "binary": "llama-server",
       "args": ["-m", "${WEIGHTS}", "--host", "${HOST}", "--port", "${PORT}"],
       "protocol": "openai",
+      "request_model": "${MODEL_ID}",
       "endpoint": "/v1",
       "auth": {"flag": "--api-key"}
     }

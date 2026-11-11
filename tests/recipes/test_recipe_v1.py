@@ -60,6 +60,21 @@ def _render(subdir: str, names: tuple[str, ...], tmp_path: Path, *variant: str) 
 
 @pytest.mark.parametrize("subdir", ["osx-arm64", "linux-64", "linux-aarch64", "win-64"])
 @pytest.mark.parametrize("ecosystem", ["main", "forge"])
+def test_model_swap_recipe_build_identity(subdir, ecosystem, tmp_path):
+    rows = _render(
+        subdir, ("model-swap",), tmp_path, "--variant", f"ecosystem={ecosystem}"
+    )
+    if ecosystem != "main" or subdir == "win-64":
+        assert rows == []
+    else:
+        assert len(rows) == 1
+        build = rows[0]["recipe"]["build"]
+        assert build["number"] == 1
+        assert build["string"] == "py_1"
+
+
+@pytest.mark.parametrize("subdir", ["osx-arm64", "linux-64", "linux-aarch64", "win-64"])
+@pytest.mark.parametrize("ecosystem", ["main", "forge"])
 def test_llamacpp_recipe_selects_ecosystem_capabilities(subdir, ecosystem, tmp_path):
     rows = _render(
         subdir,
@@ -104,8 +119,8 @@ def test_llamacpp_recipe_selects_ecosystem_capabilities(subdir, ecosystem, tmp_p
         else "llama.cpp >=10751,<10752"
     )
     assert expected_pin in recipe["requirements"]["run"]
-    assert recipe["build"]["number"] == 15
-    assert recipe["build"]["string"] == "h15"
+    assert recipe["build"]["number"] == 16
+    assert recipe["build"]["string"] == "h16"
 
 
 def test_llamacpp_descriptor_variants_only_differ_by_decision_capability():
@@ -115,6 +130,40 @@ def test_llamacpp_descriptor_variants_only_differ_by_decision_capability():
     assert main["run"].pop("decision") == "systemone-server"
     assert main["serve"].pop("decision")["binary"] == "llama-server"
     assert main == forge
+
+
+def test_recipe_openai_request_models():
+    expected = {
+        "llamacpp-engine": "${MODEL_ID}",
+        "mlx-engine": "${WEIGHTS}",
+        "vllm-engine": "${WEIGHTS}",
+    }
+    found = set()
+    for path in (ROOT / "recipes").glob("*/conda-model-engine*.json"):
+        descriptor = json.loads(path.read_text(encoding="utf-8"))
+        for task, entry in descriptor.get("serve", {}).items():
+            if entry["protocol"] == "openai":
+                assert entry["request_model"] == expected[descriptor["engine"]], path
+                found.add((descriptor["engine"], task, path.name))
+    assert found == {
+        ("llamacpp-engine", "text-generation", "conda-model-engine.json"),
+        ("llamacpp-engine", "text-generation", "conda-model-engine-forge.json"),
+        ("mlx-engine", "text-generation", "conda-model-engine.json"),
+        ("vllm-engine", "text-generation", "conda-model-engine.json"),
+    }
+
+
+def test_recipe_pointer_engine_args_do_not_override_request_model():
+    for path in (ROOT / "recipes").glob("*/conda-model*.json"):
+        if path.name.startswith("conda-model-engine"):
+            continue
+        pointer = json.loads(path.read_text(encoding="utf-8"))
+        for arg in pointer.get("engine_args", []):
+            assert arg.split("=", 1)[0] not in {
+                "--served-model-name",
+                "--alias",
+                "-a",
+            }, path
 
 
 def test_forge_llamacpp_descriptor_agrees_with_schema():
@@ -144,9 +193,9 @@ def test_decision_recipe_builds_follow_ecosystem_capability(
     }
     laya = {build for name, build in builds if name == "laya-en-421m"}
     assert laya == (
-        {"laya_f16_891102d_1109", "gguf_q80_c06528c_109", "gguf_bf16_edeea94_9"}
+        {"laya_f16_891102d_1110", "gguf_q80_c06528c_110", "gguf_bf16_edeea94_10"}
         if ecosystem == "main"
-        else {"laya_f16_891102d_1109"}
+        else {"laya_f16_891102d_1110"}
     )
     for model in models[1:]:
         expected = 2 if ecosystem == "main" else 0

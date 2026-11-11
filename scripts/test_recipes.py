@@ -99,11 +99,11 @@ def _assert_format_variants(channel: Path) -> None:
     # Canonical quant names retain underscores only inside their pointers.
     assert not any("q4_k_m" in b or "q8_0" in b for b in by_build), builds
     for b in (*gguf_q4km, *gguf_q80):
-        assert "llamacpp-engine 0.3.0 h15" in b["depends"], b
+        assert "llamacpp-engine 0.3.0 h16" in b["depends"], b
     assert gguf_q4km[0]["build_number"] == gguf_q80[0]["build_number"] + 100, builds
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
-        assert "mlx-engine 0.20.0 h14" in mlx[0]["depends"], mlx
+        assert "mlx-engine 0.20.0 h15" in mlx[0]["depends"], mlx
         assert mlx[0]["build_number"] < 1000, mlx
     else:
         assert not mlx, builds
@@ -514,7 +514,7 @@ def _assert_roster_repodata(channel: Path) -> None:
     }
     for name, (floor, q2_prefix) in expanded.items():
         default = _model_build(channel, name, "gguf_q4km_")
-        assert "llamacpp-engine 0.3.0 h15" in default["depends"], (name, default)
+        assert "llamacpp-engine 0.3.0 h16" in default["depends"], (name, default)
         assert default["build_number"] >= 1000, (
             name,
             default,
@@ -526,19 +526,19 @@ def _assert_roster_repodata(channel: Path) -> None:
         )
         # Second gguf quant present (also llama.cpp), sitting below the default-quant tier.
         q2 = _model_build(channel, name, q2_prefix)
-        assert "llamacpp-engine 0.3.0 h15" in q2["depends"], (name, q2)
+        assert "llamacpp-engine 0.3.0 h16" in q2["depends"], (name, q2)
         assert q2["build_number"] < default["build_number"], (name, q2, default)
         # mlx variant is osx-arm64 only (mlx-lm ships nowhere else).
         if subdir == "osx-arm64":
             mlx = _model_build(channel, name, "mlx_4bit_")
-            assert "mlx-engine 0.20.0 h14" in mlx["depends"], (name, mlx)
+            assert "mlx-engine 0.20.0 h15" in mlx["depends"], (name, mlx)
             assert "model-format 1.0 mlx_*" in mlx.get("constrains", []), (name, mlx)
 
     # Only linux-64 has a defaults CUDA vLLM build for the GPTQ variants.
     for model in ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b"):
         if subdir == "linux-64":
             gptq = _model_build(channel, model, "gptq_int4_")
-            assert "vllm-engine 0.6.0 cuda13" in gptq["depends"], gptq
+            assert "vllm-engine 0.6.0 cuda14" in gptq["depends"], gptq
             assert "llamacpp-engine <0" not in gptq.get("constrains", []), gptq
         else:
             assert not any(
@@ -555,7 +555,7 @@ def _assert_roster_repodata(channel: Path) -> None:
         assert builds and all(b.startswith(prefix) for b in builds), (name, builds)
 
     bge = _model_build(channel, "bge-small-en", "gguf_q4km_")
-    assert "llamacpp-engine 0.3.0 h15" in bge["depends"], bge
+    assert "llamacpp-engine 0.3.0 h16" in bge["depends"], bge
     _only_prefix("bge-small-en", "gguf_")  # embedding: gguf only, no mlx/gptq
     vl = _model_build(channel, "qwen2-vl-2b", "gguf_q4km_")
     assert "__gpu_mem >=4" in vl.get("constrains", []), vl
@@ -585,13 +585,13 @@ def _assert_roster_repodata(channel: Path) -> None:
 def _assert_qwen7b_collapse(channel: Path) -> None:
     """GGUF remains the default, with a CUDA-dependent GPTQ build on linux-64."""
     gguf = _model_build(channel, "qwen2.5-7b", "gguf_q4km_")
-    assert "llamacpp-engine 0.3.0 h15" in gguf["depends"], gguf["depends"]
+    assert "llamacpp-engine 0.3.0 h16" in gguf["depends"], gguf["depends"]
     assert gguf["build_number"] >= 1000, gguf
     assert "__gpu_mem >=8" in gguf.get("constrains", []), gguf
     assert "model-format 1.0 gguf_*" in gguf.get("constrains", []), gguf
     if _host_subdir() == "linux-64":
         gptq = _model_build(channel, "qwen2.5-7b", "gptq_int4_")
-        assert "vllm-engine 0.6.0 cuda13" in gptq["depends"], gptq["depends"]
+        assert "vllm-engine 0.6.0 cuda14" in gptq["depends"], gptq["depends"]
         assert gptq["build_number"] < 1000, gptq
         assert "__gpu_mem >=16" in gptq.get("constrains", []), gptq
         assert "model-format 1.0 gptq_*" in gptq.get("constrains", []), gptq
@@ -763,11 +763,11 @@ LAYA_BUILD_PREFIX = "laya_f16_891102d_"
 # llama.cpp predates decision support (AGENTS.md, "Ecosystem-only builds").
 LAYA_BUILDS = {
     "main": {
-        "laya_f16_891102d_1109": "laya-engine 0.1.0 h9",
-        "gguf_q80_c06528c_109": "llamacpp-engine 0.3.0 h15",
-        "gguf_bf16_edeea94_9": "llamacpp-engine 0.3.0 h15",
+        "laya_f16_891102d_1110": "laya-engine 0.1.0 h9",
+        "gguf_q80_c06528c_110": "llamacpp-engine 0.3.0 h16",
+        "gguf_bf16_edeea94_10": "llamacpp-engine 0.3.0 h16",
     },
-    "forge": {"laya_f16_891102d_1109": "laya-engine 0.1.0 h9"},
+    "forge": {"laya_f16_891102d_1110": "laya-engine 0.1.0 h9"},
 }
 # The build a bare `conda install laya-en-421m` resolves, per ecosystem: the interim build on both.
 # The GGUF builds passed parity but stay explicit-only until llama-server accepts Laya's request
@@ -776,10 +776,10 @@ LAYA_DEFAULT_PREFIX = {"main": LAYA_BUILD_PREFIX, "forge": LAYA_BUILD_PREFIX}
 # Native GGUF decision models (llama.cpp only, main only): model -> (default build, second build,
 # VRAM floor).
 DECISION_GGUF_MODELS = {
-    "julia-1": ("gguf_q80_1ea6a7e_1104", "gguf_bf16_229d167_1004", None),
-    "kev-0.8b": ("gguf_q80_27278f3_1104", "gguf_bf16_5bb957b_1004", None),
-    "kev-4b": ("gguf_q4km_33ae6b1_1104", "gguf_q80_7c2ebed_1004", 4),
-    "lev": ("gguf_q4km_3f61b27_1104", "gguf_q80_c6b7083_1004", 4),
+    "julia-1": ("gguf_q80_1ea6a7e_1105", "gguf_bf16_229d167_1005", None),
+    "kev-0.8b": ("gguf_q80_27278f3_1105", "gguf_bf16_5bb957b_1005", None),
+    "kev-4b": ("gguf_q4km_33ae6b1_1105", "gguf_q80_7c2ebed_1005", 4),
+    "lev": ("gguf_q4km_3f61b27_1105", "gguf_q80_c6b7083_1005", 4),
 }
 # Laya's runtime dependencies, resolved from the channel's own ecosystem in the model's solve.
 LAYA_RUNTIME = (
@@ -836,7 +836,7 @@ def _assert_laya_repodata(channel: Path) -> None:
 
 
 def _assert_decision_gguf_repodata(channel: Path) -> None:
-    """The native GGUF decision models: two quants each, pinned to llamacpp-engine h15, on main
+    """The native GGUF decision models: two quants each, pinned to llamacpp-engine h16, on main
     only. On conda-forge they are skipped (no llama.cpp there serves /v1/systemone)."""
     subdir = _host_subdir()
     for model, (default, second, floor) in DECISION_GGUF_MODELS.items():
@@ -846,7 +846,7 @@ def _assert_decision_gguf_repodata(channel: Path) -> None:
             continue
         assert set(records) == {default, second}, (model, sorted(records))
         for build, record in records.items():
-            assert "llamacpp-engine 0.3.0 h15" in record["depends"], record
+            assert "llamacpp-engine 0.3.0 h16" in record["depends"], record
             assert "model-format 1.0 gguf_*" in record.get("constrains", []), record
             floors = [
                 c for c in record.get("constrains", []) if c.startswith("__gpu_mem")
@@ -859,7 +859,7 @@ def _assert_decision_gguf_repodata(channel: Path) -> None:
 def _assert_decision_gguf_solves(
     conda: str, channel: Path, *, python: str, solver: str
 ) -> None:
-    """On main, every GGUF decision build resolves llamacpp-engine h15 -> llama.cpp 0.6.0 from the
+    """On main, every GGUF decision build resolves llamacpp-engine h16 -> llama.cpp 0.6.0 from the
     runtime channel and nothing from the Laya stack; on conda-forge none of them resolve. A bare
     `laya-en-421m` resolves this ecosystem's default build."""
     bare = _dry_run_link_records(
@@ -893,7 +893,7 @@ def _assert_decision_gguf_solves(
         )
         assert build.startswith(expected), (spec, plan[name])
         engine = plan["llamacpp-engine"]
-        assert (engine.get("build_string") or engine["build"]) == "h15", engine
+        assert (engine.get("build_string") or engine["build"]) == "h16", engine
         assert engine["base_url"] == channel.as_uri(), engine
         llama = plan["llama.cpp"]
         assert llama["version"] == LLAMA_CPP_VERSIONS[ECOSYSTEM], llama
@@ -1469,7 +1469,7 @@ def _assert_engine_variants(
     # Defaults CUDA vLLM supports linux-64. Overrides prove solving, not execution.
     if _host_subdir() == "linux-64":
         assert (
-            "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda13")]["depends"]
+            "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda14")]["depends"]
         ), engines
         models = ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b")
         # Classic needs 40-70 minutes per model to solve a mixed vLLM + llama.cpp environment
@@ -1736,11 +1736,11 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = _normalized_record(json.loads(records[0].read_text(encoding="utf-8")))
-        expected_gguf_number = 1122
+        expected_gguf_number = 1123
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
-        assert "llamacpp-engine 0.3.0 h15" in record["depends"]
+        assert "llamacpp-engine 0.3.0 h16" in record["depends"]
         files = record["files"]
         pointers = [path for path in files if path.endswith("/conda-model.json")]
         assert pointers == ["share/conda-model/qwen2.5-0.5b/conda-model.json"]

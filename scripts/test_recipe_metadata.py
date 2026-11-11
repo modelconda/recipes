@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     if swap:
         assert ecosystem == "main", swap
         assert len(swap) == 1, swap
-        assert swap[0].build == "py_0" and swap[0].build_number == 0
+        assert swap[0].build == "py_1" and swap[0].build_number == 1
         assert MatchSpec("llama-swap ==262") in [
             MatchSpec(dep) for dep in swap[0].depends
         ]

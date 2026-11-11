@@ -1765,7 +1765,7 @@ def main(argv: list[str] | None = None) -> int:
         for package, expected_build_number in (
             ("conda-model-runtime", 15),
             ("conda-model-plugin", 19),
-            ("llamacpp-engine", 15),
+            ("llamacpp-engine", 16),
         ):
             package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))
             assert len(package_records) == 1, package_records

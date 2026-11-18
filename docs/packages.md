@@ -151,9 +151,10 @@ only when `model-format` is **explicitly present** in the solve: named on the co
 (`qwen2.5-0.5b[build=gguf_*]`), not an env-wide switch.
 
 Whether Whisper and llama.cpp models can share an environment depends on the ecosystem's
-`whisper.cpp` build. On the main channel, `whisper.cpp 1.9.5` links the same shared `libllama`
-(`>=0.6.0,<0.6.1`) as `llama.cpp 0.6.0`, so the two runtimes install together without
-overlapping files. conda-forge's newest `whisper.cpp` (1.9.3) still vendors its own ggml and
+`whisper.cpp` build. On the main channel, `whisper.cpp 1.9.5` build 0 links the same shared
+`libllama` (`>=0.6.0,<0.6.1`) as `llama.cpp 0.6.0`, so the two runtimes install together without
+overlapping files. Build 1 links `libllama >=0.9.0,<0.9.1` and is what a Whisper-only solve
+selects; with a llama.cpp model in the same solve, the solver selects build 0. conda-forge's newest `whisper.cpp` (1.9.3) still vendors its own ggml and
 constrains `llama.cpp <0.0.0a0`, and `llama.cpp 10751` constrains `whisper.cpp` the same way.
 On the forge channel, Whisper and llama.cpp models therefore need separate environments, even
 without the format mutex.

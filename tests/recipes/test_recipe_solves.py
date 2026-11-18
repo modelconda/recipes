@@ -457,6 +457,13 @@ _WHISPER_SHARED = {
     "depends": ["__osx >=12.1", "libcxx >=20", "libllama >=0.6.0,<0.6.1.0a0"],
     "constrains": [],
 }
+# The pkgs/main rebuild published 2026-11-12: same version, newer libllama than llama.cpp 0.6.0.
+_WHISPER_NEWER_LIBLLAMA = {
+    **_WHISPER_SHARED,
+    "build": "h43ae400_1",
+    "build_number": 1,
+    "depends": ["__osx >=12.1", "libcxx >=20", "libllama >=0.9.0,<0.9.1.0a0"],
+}
 _WHISPER_VENDORED = {
     "name": "whisper.cpp",
     "version": "1.9.3",
@@ -485,10 +492,14 @@ def _whisper_run(
     *,
     combined: dict[str, dict] | None,
     calls: list[list[str]],
+    candidates: list[dict] | None = None,
 ) -> Any:
     """Fake `conda create --dry-run` / `conda search` for the Whisper coexistence check.
 
-    `combined` is the combined solve's plan overrides, or None for a refused combined solve."""
+    `whisper` is the build a Whisper-only solve selects; `candidates` are every whisper.cpp build
+    on the runtime channel (default: just `whisper`). `combined` is the combined solve's plan
+    overrides, or None for a refused combined solve."""
+    candidates = [whisper] if candidates is None else candidates
     ours = channel.as_uri()
     whisper_link = _record("whisper.cpp", whisper["version"], whisper["build"], runtime)
     llama_stack = {
@@ -511,7 +522,17 @@ def _whisper_run(
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         calls.append(command)
         if command[1] == "search":
-            stdout = json.dumps({"whisper.cpp": [whisper]})
+            spec = command[-1]
+            records = (
+                candidates
+                if spec == "whisper.cpp >=1.8.4"
+                else [
+                    r
+                    for r in candidates
+                    if spec == f"whisper.cpp={r['version']}={r['build']}"
+                ]
+            )
+            stdout = json.dumps({"whisper.cpp": records})
             return subprocess.CompletedProcess(command, 0, stdout=stdout)
         specs = command[
             next(i for i, a in enumerate(command) if a.startswith("python=")) + 1 :
@@ -563,13 +584,81 @@ def test_whisper_shared_libllama_coexists_with_llama_cpp(
     )
     monkeypatch.setattr(subprocess, "run", run)
     check("conda", channel, python="3.13", solver=solver)
-    assert calls[-1][-3:] == [
-        "whisper-base-en",
-        "whisper.cpp=1.9.5=h43ae400_0",
-        "bge-small-en",
-    ]
+    assert calls[-1][-3:] == ["whisper-base-en", "whisper.cpp >=1.8.4", "bge-small-en"]
     assert any(command[1] == "search" for command in calls)
-    assert "shares libllama 0.6.0" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "PASS: whisper.cpp=1.9.5=h43ae400_0 shares libllama 0.6.0" in output
+    assert "Whisper-only solve selects" not in output
+
+
+@pytest.mark.parametrize("solver", ["libmamba", "classic"])
+def test_whisper_coexists_through_an_older_build_with_shared_libllama(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    recipe_solves: dict[str, Any],
+    capsys: pytest.CaptureFixture[str],
+    solver: str,
+) -> None:
+    """A Whisper-only solve picks the libllama 0.9 rebuild, but an older build shares llama.cpp's
+    libllama, so the combined solve must succeed with that build."""
+    channel = tmp_path / "channel"
+    check, runtime = _whisper_check(monkeypatch, recipe_solves, "main")
+    older = _record("whisper.cpp", "1.9.5", "h43ae400_0", runtime)
+    run = _whisper_run(
+        channel,
+        runtime,
+        _WHISPER_NEWER_LIBLLAMA,
+        "0.6.0",
+        combined={"whisper.cpp": older},
+        calls=[],
+        candidates=[_WHISPER_SHARED, _WHISPER_NEWER_LIBLLAMA],
+    )
+    monkeypatch.setattr(subprocess, "run", run)
+    check("conda", channel, python="3.13", solver=solver)
+    output = capsys.readouterr().out
+    assert "PASS: whisper.cpp=1.9.5=h43ae400_0 shares libllama 0.6.0" in output
+    assert "Whisper-only solve selects whisper.cpp=1.9.5=h43ae400_1" in output
+
+
+@pytest.mark.parametrize("solver", ["libmamba", "classic"])
+def test_whisper_combined_solve_must_select_a_shared_libllama_build(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    recipe_solves: dict[str, Any],
+    solver: str,
+) -> None:
+    channel = tmp_path / "channel"
+    check, runtime = _whisper_check(monkeypatch, recipe_solves, "main")
+    run = _whisper_run(
+        channel,
+        runtime,
+        _WHISPER_NEWER_LIBLLAMA,
+        "0.6.0",
+        combined={},
+        calls=[],
+        candidates=[_WHISPER_SHARED, _WHISPER_NEWER_LIBLLAMA],
+    )
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(AssertionError):
+        check("conda", channel, python="3.13", solver=solver)
+
+
+@pytest.mark.parametrize("solver", ["libmamba", "classic"])
+def test_whisper_without_a_shared_libllama_build_must_refuse_llama_cpp(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    recipe_solves: dict[str, Any],
+    capsys: pytest.CaptureFixture[str],
+    solver: str,
+) -> None:
+    channel = tmp_path / "channel"
+    check, runtime = _whisper_check(monkeypatch, recipe_solves, "main")
+    run = _whisper_run(
+        channel, runtime, _WHISPER_NEWER_LIBLLAMA, "0.6.0", combined=None, calls=[]
+    )
+    monkeypatch.setattr(subprocess, "run", run)
+    check("conda", channel, python="3.13", solver=solver)
+    assert "refuses llama.cpp" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

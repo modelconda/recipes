@@ -1235,15 +1235,56 @@ def _runtime_record(conda: str, name: str, version: str, build: str) -> dict:
     return record
 
 
+def _runtime_candidates(conda: str, spec: str) -> list[dict]:
+    """Every runtime-channel record on the host subdir that satisfies one MatchSpec string."""
+    from conda.models.match_spec import MatchSpec
+
+    search = subprocess.run(
+        [
+            conda,
+            "search",
+            "--json",
+            "--override-channels",
+            "-c",
+            RUNTIME_CHANNEL,
+            "--platform",
+            _host_subdir(),
+            spec,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    records = json.loads(search.stdout)[MatchSpec(spec).name]
+    assert records, spec
+    return records
+
+
+def _libllama_depends(record: dict) -> list[str]:
+    return [d for d in record["depends"] if d.split()[0] == "libllama"]
+
+
+def _shares_libllama(record: dict, libllama: dict) -> bool:
+    """Whether a whisper.cpp record links the libllama record llama.cpp resolved."""
+    depends = _libllama_depends(record)
+    return (
+        WHISPER_VENDORED_GGML not in record.get("constrains", [])
+        and bool(depends)
+        and all(_spec_matches(spec, libllama) for spec in depends)
+    )
+
+
 def _assert_whisper_llama_coexistence(
     conda: str, channel: Path, *, python: str, solver: str
 ) -> None:
-    """Whisper and llama.cpp models share an environment exactly when the ecosystem's whisper.cpp
-    links the same shared libllama that llama.cpp does. pkgs/main whisper.cpp 1.9.5 depends on
-    `libllama >=0.6.0,<0.6.1.0a0`, which llama.cpp 0.6.0 also uses. conda-forge whisper.cpp vendors
-    its own ggml and constrains `llama.cpp <0.0.0a0`, so the two runtimes cannot be installed
-    together. The expectation follows the selected whisper.cpp's repodata, not the ecosystem name,
-    and this conflict comes from the runtimes, not from our model-format mutex."""
+    """Whisper and llama.cpp models share an environment exactly when some whisper.cpp build on
+    the ecosystem's channel links the same shared libllama that llama.cpp does; a solver may pick an
+    older build than a Whisper-only solve would. On pkgs/main, whisper.cpp 1.9.5 build 0 links
+    `libllama >=0.6.0,<0.6.1.0a0`, which llama.cpp 0.6.0 also uses, while build 1 links libllama
+    0.9.0. conda-forge whisper.cpp vendors its own ggml and constrains `llama.cpp <0.0.0a0`, so the
+    two runtimes cannot be installed together. The expectation follows whisper.cpp's repodata, not
+    the ecosystem name, and this conflict comes from the runtimes, not from our model-format
+    mutex."""
     whisper = _dry_run_link_records(
         conda, channel, *WHISPER_RUNTIME, python=python, solver=solver
     )["whisper.cpp"]
@@ -1255,24 +1296,36 @@ def _assert_whisper_llama_coexistence(
     record = _runtime_record(conda, "whisper.cpp", whisper["version"], build)
 
     vendored = WHISPER_VENDORED_GGML in record.get("constrains", [])
-    libllama = [d for d in record["depends"] if d.split()[0] == "libllama"]
+    libllama = _libllama_depends(record)
     if vendored:
         assert not _spec_matches(WHISPER_VENDORED_GGML, bge["llama.cpp"]), bge
     else:
         # A whisper.cpp that neither vendors ggml nor links libllama is a new layout; fail
         # loudly rather than guess whether it coexists with llama.cpp.
         assert libllama and "libllama" in bge, (record, sorted(bge))
-    shared = not vendored and all(
-        _spec_matches(spec, bge["libllama"]) for spec in libllama
-    )
 
-    if shared:
-        _assert_whisper_llama_shared(
-            conda, channel, runtime_spec, libllama, python=python, solver=solver
+    shared_builds = (
+        []
+        if "libllama" not in bge
+        else [
+            candidate
+            for candidate in _runtime_candidates(conda, WHISPER_RUNTIME[1])
+            if _shares_libllama(candidate, bge["libllama"])
+        ]
+    )
+    if shared_builds:
+        chosen = _assert_whisper_llama_shared(
+            conda, channel, shared_builds, python=python, solver=solver
+        )
+        newest = (
+            ""
+            if chosen == runtime_spec
+            else f" (a Whisper-only solve selects {runtime_spec}, which links {libllama})"
         )
         print(
-            f"PASS: {runtime_spec} shares libllama {bge['libllama']['version']} with "
-            f"llama.cpp {LLAMA_CPP_VERSIONS[ECOSYSTEM]}; Whisper and llama.cpp models coexist"
+            f"PASS: {chosen} shares libllama {bge['libllama']['version']} with "
+            f"llama.cpp {LLAMA_CPP_VERSIONS[ECOSYSTEM]}; Whisper and llama.cpp models "
+            f"coexist{newest}"
         )
         return
 
@@ -1316,46 +1369,51 @@ def _assert_whisper_llama_coexistence(
 def _assert_whisper_llama_shared(
     conda: str,
     channel: Path,
-    runtime_spec: str,
-    libllama: list[str],
+    shared_builds: list[dict],
     *,
     python: str,
     solver: str,
-) -> None:
-    """The combined Whisper + llama.cpp solve resolves one libllama for both runtimes, every
-    runtime from this ecosystem's channel, and both engines from our channel."""
+) -> str:
+    """The combined Whisper + llama.cpp solve selects a whisper.cpp build that links the same
+    libllama as llama.cpp, resolves one libllama for both runtimes, takes every runtime from this
+    ecosystem's channel and both engines from our channel. Returns the selected whisper.cpp spec."""
+    builds = {f"whisper.cpp={r['version']}={r['build']}": r for r in shared_builds}
     try:
         plan = _dry_run_link_records(
             conda,
             channel,
-            "whisper-base-en",
-            runtime_spec,
+            *WHISPER_RUNTIME,
             "bge-small-en",
             python=python,
             solver=solver,
         )
     except subprocess.CalledProcessError as exc:
         raise AssertionError(
-            f"{runtime_spec} links libllama ({libllama}) and must coexist with llama.cpp",
+            f"{sorted(builds)} link llama.cpp's libllama, so Whisper must coexist with "
+            "llama.cpp",
             exc.stdout,
             exc.stderr,
         ) from exc
+    whisper = plan["whisper.cpp"]
+    selected = (
+        f"whisper.cpp={whisper['version']}="
+        f"{whisper.get('build_string') or whisper['build']}"
+    )
+    assert selected in builds, (selected, sorted(builds))
     # The plan is keyed by package name, and an environment holds one record per name, so a
     # libllama here is the only libllama, shared by whisper.cpp and llama.cpp.
     assert "libllama" in plan, sorted(plan)
-    shared = plan["libllama"]
-    assert all(_spec_matches(spec, shared) for spec in libllama), (libllama, shared)
-    whisper = plan["whisper.cpp"]
-    assert runtime_spec == (
-        f"whisper.cpp={whisper['version']}="
-        f"{whisper.get('build_string') or whisper['build']}"
-    ), (runtime_spec, whisper)
+    assert _shares_libllama(builds[selected], plan["libllama"]), (
+        builds[selected],
+        plan["libllama"],
+    )
     llama = plan["llama.cpp"]
     assert llama["version"] == LLAMA_CPP_VERSIONS[ECOSYSTEM], llama
     for name in ("libllama", "llama.cpp", "whisper.cpp"):
         assert plan[name]["base_url"] == RUNTIME_CHANNEL, (name, plan[name])
     for name in ("llamacpp-engine", "whispercpp-engine"):
         assert plan[name]["base_url"] == channel.as_uri(), (name, plan[name])
+    return selected
 
 
 def _assert_engine_variants(

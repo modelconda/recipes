@@ -14,6 +14,54 @@ def recipe_solves() -> dict[str, Any]:
     return runpy.run_path(Path(__file__).parents[2] / "scripts" / "test_recipes.py")
 
 
+@pytest.mark.parametrize("ecosystem", ["main", "forge"])
+def test_installed_engine_descriptor_matches_ecosystem(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    recipe_solves: dict[str, Any],
+    ecosystem: str,
+) -> None:
+    check = recipe_solves["_assert_engine_descriptors"]
+    monkeypatch.setitem(check.__globals__, "ECOSYSTEM", ecosystem)
+    engine = "llamacpp-engine"
+    relative = f"share/conda-model/engines/{engine}/conda-model-engine.json"
+    installed = tmp_path / relative
+    installed.parent.mkdir(parents=True)
+    filename = (
+        "conda-model-engine.json"
+        if ecosystem == "main"
+        else "conda-model-engine-forge.json"
+    )
+    source = Path(__file__).parents[2] / "recipes" / engine / filename
+    installed.write_bytes(source.read_bytes())
+    metadata = tmp_path / "conda-meta"
+    metadata.mkdir()
+    (metadata / f"{engine}-0.3.0-h16.json").write_text(
+        json.dumps({"name": engine, "files": [relative]}), encoding="utf-8"
+    )
+    check(tmp_path)
+    wrong_file = (
+        "conda-model-engine-forge.json"
+        if ecosystem == "main"
+        else "conda-model-engine.json"
+    )
+    installed.write_bytes(source.with_name(wrong_file).read_bytes())
+    with pytest.raises(AssertionError):
+        check(tmp_path)
+    malformed = json.loads(source.read_text(encoding="utf-8"))
+    if ecosystem == "forge":
+        malformed["run"]["decision"] = "systemone-server"
+    else:
+        malformed["serve"].pop("decision")
+    installed.write_text(json.dumps(malformed), encoding="utf-8")
+    forged_source = tmp_path / "recipes" / engine / filename
+    forged_source.parent.mkdir(parents=True)
+    forged_source.write_bytes(installed.read_bytes())
+    monkeypatch.setitem(check.__globals__, "ROOT", tmp_path)
+    with pytest.raises(AssertionError):
+        check(tmp_path)
+
+
 @pytest.mark.parametrize(
     ("payload", "expected"),
     [
@@ -128,7 +176,7 @@ def test_diffusers_solve_python_and_platform(
                     "name": name,
                     "base_url": url,
                     "build": (
-                        ("h_cuda_2" if cuda else "h_cpu_1")
+                        ("h_cuda_4" if cuda else "h_cpu_3")
                         if name == "diffusers-engine"
                         else ("cuda_0" if cuda else "cpu_0")
                     ),
@@ -166,13 +214,13 @@ def test_diffusers_solve_python_and_platform(
 @pytest.mark.parametrize(
     ("solver", "engine_build", "torch_build", "ok"),
     [
-        ("classic", "h_cpu_1", "cpu_0", True),
-        ("classic", "h_cpu_1", "cuda_0", True),
-        ("classic", "h_cuda_2", "cuda_0", True),
-        ("libmamba", "h_cuda_2", "cuda_0", True),
-        ("libmamba", "h_cpu_1", "cpu_0", False),
-        ("classic", "h_cuda_2", "cpu_0", False),
-        ("libmamba", "h_cuda_2", "cpu_0", False),
+        ("classic", "h_cpu_3", "cpu_0", True),
+        ("classic", "h_cpu_3", "cuda_0", True),
+        ("classic", "h_cuda_4", "cuda_0", True),
+        ("libmamba", "h_cuda_4", "cuda_0", True),
+        ("libmamba", "h_cpu_3", "cpu_0", False),
+        ("classic", "h_cuda_4", "cpu_0", False),
+        ("libmamba", "h_cuda_4", "cpu_0", False),
         ("classic", "h_other_2", "cuda_0", False),
         ("libmamba", "h_other_2", "cuda_0", False),
     ],
@@ -211,7 +259,7 @@ def test_diffusers_cuda_engine_selection(
             }
         )
         plan["z-image-turbo"] = {"build": check.__globals__["DIFFUSERS_BUILD"]}
-        plan["diffusers-engine"]["build"] = engine_build if cuda else "h_cpu_1"
+        plan["diffusers-engine"]["build"] = engine_build if cuda else "h_cpu_3"
         plan["pytorch"]["build"] = torch_build if cuda else "cpu_0"
         return plan
 
@@ -246,7 +294,7 @@ def _laya_link(channel: Path, runtime: str, **override: str) -> list[dict]:
     return [
         {
             "name": "laya-en-421m",
-            "build": "laya_f16_891102d_1107",
+            "build": "laya_f16_891102d_1110",
             "base_url": channel.as_uri(),
         },
         *({"name": name, "build": "0", "base_url": url} for name, url in names.items()),
@@ -303,8 +351,8 @@ def _gguf_decision_link(
 ) -> list[dict]:
     records = {
         name: {"build": build, "base_url": channel.as_uri()},
-        "llamacpp-engine": {"build": "h13", "base_url": channel.as_uri()},
-        "conda-model-runtime": {"build": "py_13", "base_url": channel.as_uri()},
+        "llamacpp-engine": {"build": "h16", "base_url": channel.as_uri()},
+        "conda-model-runtime": {"build": "py_15", "base_url": channel.as_uri()},
         "llama.cpp": {
             "build": "cpu_openblas_0",
             "version": "0.6.0",
@@ -341,7 +389,7 @@ def _gguf_decision_link(
             },
             False,
         ),
-        ({"llamacpp-engine": {"build": "h12", "base_url": "file:///x"}}, False),
+        ({"llamacpp-engine": {"build": "h13", "base_url": "file:///x"}}, False),
         ({"laya-engine": {"build": "h7", "base_url": "file:///x"}}, False),
     ],
     ids=["main-ok", "old-llama-cpp", "third-channel", "old-engine", "laya-stack"],
@@ -362,7 +410,7 @@ def test_gguf_decision_builds_resolve_llama_cpp_0_6_on_main(
         name: builds[0]
         for name, builds in check.__globals__["DECISION_GGUF_MODELS"].items()
     }
-    defaults["laya-en-421m"] = "gguf_q80_c06528c_107"
+    defaults["laya-en-421m"] = "gguf_q80_c06528c_110"
     specs: list[str] = []
 
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -374,7 +422,7 @@ def test_gguf_decision_builds_resolve_llama_cpp_0_6_on_main(
                 {
                     "name": name,
                     "version": "1.0.0",
-                    "build": "laya_f16_891102d_1107",
+                    "build": "laya_f16_891102d_1110",
                     "base_url": channel.as_uri(),
                 }
             ]
@@ -430,7 +478,7 @@ def test_bare_laya_gguf_default_only_under_classic_on_osx_arm64(
         name: builds[0]
         for name, builds in check.__globals__["DECISION_GGUF_MODELS"].items()
     }
-    defaults["laya-en-421m"] = "gguf_q80_c06528c_107"
+    defaults["laya-en-421m"] = "gguf_q80_c06528c_110"
 
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         name = command[-1].split("[", 1)[0]
@@ -504,9 +552,9 @@ def _whisper_run(
     whisper_link = _record("whisper.cpp", whisper["version"], whisper["build"], runtime)
     llama_stack = {
         "bge-small-en": _record(
-            "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1010", ours
+            "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1014", ours
         ),
-        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h12", ours),
+        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h16", ours),
         "llama.cpp": _record("llama.cpp", llama_version, "mps_h404e123_100", runtime),
     }
     if whisper["depends"][-1].startswith("libllama"):
@@ -514,8 +562,10 @@ def _whisper_run(
             "libllama", "0.6.0", "mps_h404e123_100", runtime
         )
     whisper_stack = {
-        "whisper-base-en": _record("whisper-base-en", "1.0.0", "ggml_f16_1010", ours),
-        "whispercpp-engine": _record("whispercpp-engine", "1.8.0", "h10", ours),
+        "whisper-base-en": _record(
+            "whisper-base-en", "1.0.0", "ggml_f16_a03779c_1013", ours
+        ),
+        "whispercpp-engine": _record("whispercpp-engine", "1.8.0", "h13", ours),
         "whisper.cpp": whisper_link,
     }
 
@@ -755,7 +805,7 @@ def test_gguf_decision_builds_do_not_resolve_on_forge(
         spec = command[-1]
         specs.append(spec)
         if spec == "laya-en-421m":
-            link = [{"name": spec, "build": "laya_f16_891102d_1107"}]
+            link = [{"name": spec, "build": "laya_f16_891102d_1110"}]
             plan = {"actions": {"LINK": link}}
             return subprocess.CompletedProcess(command, 0, stdout=json.dumps(plan))
         error = {"exception_name": "PackagesNotFoundError", "message": spec}

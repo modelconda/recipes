@@ -282,8 +282,8 @@ def install(
     env = {
         **os.environ,
         "CONDA_MODEL_NO_VRAM_GATE": "1",
-        "CONDA_MODEL_NO_PREFETCH": "1",
     }
+    env.pop("CONDA_MODEL_PREFETCH", None)
     try:
         subprocess.run(command, check=True, env=env)
     except subprocess.CalledProcessError as exc:

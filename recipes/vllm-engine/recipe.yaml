@@ -6,15 +6,24 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 build:
-  number: 11
-  string: cuda11
+  number: 14
+  string: cuda14
   noarch: generic
+  script:
+  - if: unix
+    then:
+    - mkdir -p "$PREFIX/share/conda-model/engines/vllm-engine"
+    - cp "$RECIPE_DIR/conda-model-engine.json" "$PREFIX/share/conda-model/engines/vllm-engine/conda-model-engine.json"
+  - if: win
+    then:
+    - if not exist "%PREFIX%\share\conda-model\engines\vllm-engine" mkdir "%PREFIX%\share\conda-model\engines\vllm-engine"
+    - copy /Y "%RECIPE_DIR%\conda-model-engine.json" "%PREFIX%\share\conda-model\engines\vllm-engine\conda-model-engine.json"
   skip: not (linux and x86_64)
 requirements:
   run:
   - vllm >=0.9.2,<1 cuda*
   - __cuda >=12
-  - conda-model-runtime ==0.1.0 py_13
+  - conda-model-runtime ==0.1.0 py_15
   run_constraints:
   - __gpu_mem >=16
 about:
@@ -23,3 +32,7 @@ about:
 tests:
 - script:
   - python -c "import vllm"
+  - if: unix
+    then: test -f "$PREFIX/share/conda-model/engines/vllm-engine/conda-model-engine.json"
+  - if: win
+    then: if not exist "%PREFIX%\share\conda-model\engines\vllm-engine\conda-model-engine.json" exit 1

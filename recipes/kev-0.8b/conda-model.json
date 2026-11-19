@@ -16,5 +16,9 @@
       "source_sha256": "27278f34eb3273bceea4c053dc50dd61a5161da21a718c4aacdf8fd5830771d0",
       "size_bytes": 812406304
     }
+  ],
+  "engine_args": [
+    "--ctx-size",
+    "8192"
   ]
 }

@@ -16,5 +16,13 @@
       "source_sha256": "c06528c5746d3bb8baa72a27938be95abbfd0b226f8471e8a9e365ed0bb066d2",
       "size_bytes": 449397600
     }
+  ],
+  "engine_args": [
+    "--ctx-size",
+    "8192",
+    "--batch-size",
+    "8192",
+    "--ubatch-size",
+    "8192"
   ]
 }

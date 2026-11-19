@@ -15,7 +15,7 @@ Two different things are both called "variant". Keep them apart.
 | Term | Meaning | Example |
 |---|---|---|
 | **Model package** | One conda package per upstream model and weights version. | `z-image-turbo 1.0.0` |
-| **Build** | One conda build of that package, chosen by the solver. Comes from the `format` × `quant` matrix in `variants.yaml`. | `diffusers_f32_328a91d_1102` |
+| **Build** | One conda build of that package, chosen by the solver. Comes from the `format` × `quant` matrix in `variants.yaml`. | `diffusers_f32_328a91d_1104` |
 | **Format token** | How the weights are laid out and which engine loads them. Lowercase, no `-` or `_`. | `gguf`, `mlx`, `gptq`, `onnx`, `ggml`, `safetensors`, `laya`, `diffusers` |
 | **Quant token** | The stored precision of the dominant weights. Lowercase, `_` removed. | `q4km`, `q80`, `bf16`, `f16`, `f32`, `4bit` |
 | **Engine** | A dependency bundle for one runtime, named after the runtime, never the task. | `llamacpp-engine`, `diffusers-engine` |
@@ -67,7 +67,7 @@ the pointer `layout` is used.
 | Embeddings | `embedding` | `gguf` → llamacpp | Single file | Solve-only in this POC. |
 | Vision → text | `image-text-to-text` | `gguf` → llamacpp | Two files: the model and its `mmproj` projector | Both files in one pointer; the projector is not a separate build. |
 | Speech → text | `speech-to-text` | `ggml` → whispercpp | Single file | `whisper.cpp` is on both ecosystems for every subdir. |
-| Decision | `decision` | `laya` → laya (interim, the default on both channels); `gguf` → llamacpp (main channel only, explicit-only) | Nested tree via `layout` (`laya`); single file (`gguf`) | The GGUF builds passed answer parity but stay explicit-only until a released llama-server accepts every request Laya's app accepts. conda-forge's llama.cpp lags (#59). |
+| Decision | `decision` | `laya` → laya (interim, the default on both channels); `gguf` → llamacpp (main channel only, explicit-only) | Nested tree via `layout` (`laya`); single file (`gguf`) | The GGUF builds passed answer parity but stay explicit-only until a released llama-server accepts every request Laya's app accepts. conda-forge's llama.cpp lags (#59), so its engine descriptor omits decision run and serve capability. |
 | Text → image | `text-to-image` | `diffusers` → diffusers (CUDA build, or CPU/MPS build) | Whole pipeline tree: `<dir>__<file>` flat names plus `layout`; `generation` defaults | Tier 1 for any pipeline class shipped by the oldest ecosystem diffusers (currently 0.39 on `pkgs/main`) whose components are all diffusers or transformers classes. |
 
 Text-to-image candidates evaluated in October 2026:

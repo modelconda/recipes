@@ -5,8 +5,8 @@ package:
 source:
   path: ../../plugin
 build:
-  number: 16
-  string: py_16
+  number: 19
+  string: py_19
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:
@@ -17,7 +17,7 @@ requirements:
   run:
   - python >=3.10
   - conda >=25.5
-  - conda-model-runtime ==0.1.0 py_13
+  - conda-model-runtime ==0.1.0 py_15
   - nvidia-ml-py
 tests:
 - script:

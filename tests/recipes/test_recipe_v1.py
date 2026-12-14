@@ -69,8 +69,8 @@ def test_model_swap_recipe_build_identity(subdir, ecosystem, tmp_path):
     else:
         assert len(rows) == 1
         build = rows[0]["recipe"]["build"]
-        assert build["number"] == 1
-        assert build["string"] == "py_1"
+        assert build["number"] == 2
+        assert build["string"] == "py_2"
 
 
 @pytest.mark.parametrize("subdir", ["osx-arm64", "linux-64", "linux-aarch64", "win-64"])
@@ -119,8 +119,8 @@ def test_llamacpp_recipe_selects_ecosystem_capabilities(subdir, ecosystem, tmp_p
         else "llama.cpp >=10751,<10752"
     )
     assert expected_pin in recipe["requirements"]["run"]
-    assert recipe["build"]["number"] == 16
-    assert recipe["build"]["string"] == "h16"
+    assert recipe["build"]["number"] == 17
+    assert recipe["build"]["string"] == "h17"
 
 
 def test_llamacpp_descriptor_variants_only_differ_by_decision_capability():
@@ -193,9 +193,9 @@ def test_decision_recipe_builds_follow_ecosystem_capability(
     }
     laya = {build for name, build in builds if name == "laya-en-421m"}
     assert laya == (
-        {"laya_f16_891102d_1110", "gguf_q80_c06528c_110", "gguf_bf16_edeea94_10"}
+        {"laya_f16_891102d_1111", "gguf_q80_c06528c_111", "gguf_bf16_edeea94_11"}
         if ecosystem == "main"
-        else {"laya_f16_891102d_1110"}
+        else {"laya_f16_891102d_1111"}
     )
     for model in models[1:]:
         expected = 2 if ecosystem == "main" else 0
@@ -217,12 +217,12 @@ def test_diffusers_stack_renders_for_its_subdirs(subdir, ecosystem, tmp_path) ->
         for row in rows
     )
     expected = [
-        ("conda-model-diffusers", "py_4"),
-        ("diffusers-engine", "h_cpu_3"),
-        ("diffusers-engine", "h_cuda_4"),
+        ("conda-model-diffusers", "py_5"),
+        ("diffusers-engine", "h_cpu_4"),
+        ("diffusers-engine", "h_cuda_5"),
     ]
     if subdir != "linux-aarch64":
-        expected.append(("z-image-turbo", "diffusers_f32_328a91d_1104"))
+        expected.append(("z-image-turbo", "diffusers_f32_328a91d_1105"))
     assert builds == sorted(expected)
     engines = {
         row["recipe"]["build"]["string"]: row["recipe"]["requirements"]["run"]
@@ -230,9 +230,9 @@ def test_diffusers_stack_renders_for_its_subdirs(subdir, ecosystem, tmp_path) ->
         if row["recipe"]["package"]["name"] == "diffusers-engine"
     }
     cuda_torch = "pytorch * gpu_cuda*" if ecosystem == "main" else "pytorch * cuda*"
-    assert cuda_torch in engines["h_cuda_4"] and "__cuda >=12" in engines["h_cuda_4"]
-    assert "pytorch" in engines["h_cpu_3"]
-    assert not any(str(dep).startswith("__cuda") for dep in engines["h_cpu_3"])
+    assert cuda_torch in engines["h_cuda_5"] and "__cuda >=12" in engines["h_cuda_5"]
+    assert "pytorch" in engines["h_cpu_4"]
+    assert not any(str(dep).startswith("__cuda") for dep in engines["h_cpu_4"])
 
 
 @pytest.mark.parametrize("subdir", ["osx-arm64", "linux-64", "linux-aarch64", "win-64"])

@@ -8,8 +8,8 @@ package:
 source:
   path: ../../engines/diffusers
 build:
-  number: 5
-  string: py_5
+  number: 6
+  string: py_6
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:
@@ -19,7 +19,7 @@ requirements:
   - setuptools >=61
   run:
   - python >=3.10
-  - conda-model-runtime ==0.1.0 py_16
+  - conda-model-runtime ==0.1.0 py_17
   # ZImagePipeline (z-image-turbo) arrived in diffusers 0.36.0; pkgs/main ships 0.39.0 and
   # conda-forge 0.41.0, so the adapter sticks to the public DiffusionPipeline API.
   - diffusers >=0.36

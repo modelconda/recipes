@@ -6,7 +6,7 @@ context:
   pointer_file: ${{ "conda-model.json" if is_default_gguf else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 18
+  rebuild: 19
   default_quant: ${{ "q4_k_m" if format == "gguf" else ("4bit" if format == "mlx" else "int4") }}
   quant_tier: ${{ 100 if quant == default_quant else 0 }}
   build_number: ${{ rebuild + quant_tier + (1000 if format == "gguf" else 0) }}
@@ -35,12 +35,12 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-runtime ==0.1.0 py_16
+  - conda-model-runtime ==0.1.0 py_17
   run:
   - if: format == "gguf"
-    then: llamacpp-engine ==0.3.0 h17
+    then: llamacpp-engine ==0.3.0 h18
   - if: format == "mlx"
-    then: mlx-engine ==0.20.0 h16
+    then: mlx-engine ==0.20.0 h17
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   - if: format == "gguf"
@@ -65,4 +65,4 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\phi-3.5-mini\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-runtime ==0.1.0 py_16
+    - conda-model-runtime ==0.1.0 py_17

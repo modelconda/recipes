@@ -171,11 +171,11 @@ def main(argv: list[str] | None = None) -> int:
     if swap:
         assert ecosystem == "main", swap
         assert len(swap) == 1, swap
-        assert swap[0].build == "py_2" and swap[0].build_number == 2
+        assert swap[0].build == "py_3" and swap[0].build_number == 3
         assert MatchSpec("llama-swap ==262") in [
             MatchSpec(dep) for dep in swap[0].depends
         ]
-        assert MatchSpec("conda-model-runtime ==0.1.0 py_16") in [
+        assert MatchSpec("conda-model-runtime ==0.1.0 py_17") in [
             MatchSpec(dep) for dep in swap[0].depends
         ]
         assert MatchSpec("__unix") in [MatchSpec(dep) for dep in swap[0].depends]

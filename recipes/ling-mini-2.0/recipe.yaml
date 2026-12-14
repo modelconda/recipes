@@ -6,7 +6,7 @@ context:
   quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] if load_from_file(pointer_file)["files"]
     else "nofiles" }}
-  rebuild: 14
+  rebuild: 15
   build_number: ${{ 1000 + rebuild }}
 package:
   name: ${{ name }}
@@ -31,10 +31,10 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-runtime ==0.1.0 py_15
+  - conda-model-runtime ==0.1.0 py_16
   run:
   - if: format == "gguf"
-    then: llamacpp-engine ==0.3.0 h16
+    then: llamacpp-engine ==0.3.0 h17
   - if: format == "gguf"
     then: llama.cpp >=0.0.6872
   run_constraints:
@@ -58,4 +58,4 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\ling-mini-2.0\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-runtime ==0.1.0 py_15
+    - conda-model-runtime ==0.1.0 py_16

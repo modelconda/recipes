@@ -31,13 +31,10 @@ nothing else:
    here. If a package isn't on the ecosystem's channel and we still want it, the answer is to
    **add a checked-in recipe**, not to pull it from another channel.
 
-**The two channels are one recipe tree.** Only the engine recipes whose runtime pins live in a
-channel-specific version namespace (`llamacpp-engine`'s `llama.cpp` pin, `onnx-engine`'s
-`onnxruntime` CUDA build-string suffix) render differently per ecosystem, selected by the
-`ecosystem` variant in their `variants.yaml`. Every other package is byte-identical
-across the two channels. When you change a runtime pin, change it for **both** ecosystems (both
-selector branches), and bump the build number once. The one exception is a pin the other
-ecosystem cannot satisfy yet; see "Ecosystem-only builds" below.
+Use the same recipe tree for both channels. When the ecosystems publish incompatible
+runtime versions or build strings, select the appropriate pin with the `ecosystem` variant
+and test both renders. Update both pins when changing the runtime and bump the build number
+once. For a runtime available on only one ecosystem, see "Ecosystem-only builds" below.
 
 **Why:** each channel installs from one blessed ecosystem (`-c ./channel -c defaults` or
 `-c ./channel-forge -c conda-forge`), and the thesis depends on the real runtimes being resolved

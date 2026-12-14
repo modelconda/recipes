@@ -5,8 +5,8 @@ package:
 source:
   path: ../../plugin
 build:
-  number: 20
-  string: py_20
+  number: 21
+  string: py_21
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:

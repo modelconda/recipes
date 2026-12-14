@@ -1764,7 +1764,7 @@ def main(argv: list[str] | None = None) -> int:
 
         for package, expected_build_number in (
             ("conda-model-runtime", 16),
-            ("conda-model-plugin", 20),
+            ("conda-model-plugin", 21),
             ("llamacpp-engine", 17),
         ):
             package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))

@@ -3,8 +3,8 @@ package:
   name: llamacpp-engine
   version: 0.3.0
 build:
-  number: 19
-  string: h19
+  number: 20
+  string: h20
   noarch: generic
   script:
   - if: unix
@@ -25,7 +25,7 @@ requirements:
     then: llama.cpp >=0.6.0,<0.6.1
   - if: ecosystem == "forge"
     then: llama.cpp >=10751,<10752
-  - conda-model-core ==0.1.0 py_18
+  - conda-model-core >=0.2,<0.3
 tests:
 - script: llama-cli --version
 - script:

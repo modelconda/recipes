@@ -93,9 +93,11 @@ def _assert_existing_update(
         ("qwen2.5-0.5b-weights", "gguf_q4km_1", 1, ["qwen2.5-0.5b 1.0.0 gguf_q4km_*"]),
     )
     by_name = {record.name: record for record in current}
+    previous_versions = {"conda-model-core": "0.1.0"}
     installed = [
         PackageRecord.from_objects(
             by_name[name],
+            version=previous_versions.get(name, by_name[name].version),
             build=build,
             build_number=number,
             depends=depends,
@@ -171,11 +173,11 @@ def main(argv: list[str] | None = None) -> int:
     if swap:
         assert ecosystem == "main", swap
         assert len(swap) == 1, swap
-        assert swap[0].build == "py_4" and swap[0].build_number == 4
+        assert swap[0].build == "py_5" and swap[0].build_number == 5
         assert MatchSpec("llama-swap ==262") in [
             MatchSpec(dep) for dep in swap[0].depends
         ]
-        assert MatchSpec("conda-model-core ==0.1.0 py_18") in [
+        assert MatchSpec("conda-model-core >=0.2,<0.3") in [
             MatchSpec(dep) for dep in swap[0].depends
         ]
         assert MatchSpec("__unix") in [MatchSpec(dep) for dep in swap[0].depends]

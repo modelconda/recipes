@@ -5,7 +5,7 @@ context:
   pointer_file: conda-model.json
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 7
+  rebuild: 8
   # One format and one quant: the default build (+1000 format tier, +100 quant tier).
   build_number: ${{ rebuild + 1000 + 100 }}
 package:
@@ -37,7 +37,7 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-core ==0.1.0 py_18
+  - conda-model-core >=0.2,<0.3
   run:
   # Version-only pin: diffusers-engine has a CUDA and a CPU/MPS build, chosen by the solver.
   - diffusers-engine ==0.1.0
@@ -62,7 +62,7 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\z-image-turbo\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-core ==0.1.0 py_18
+    - conda-model-core >=0.2,<0.3
 about:
   homepage: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
   summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer for ${{ load_from_file(pointer_file)["engine"] }} (text-to-image)

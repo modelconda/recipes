@@ -8,13 +8,13 @@ package:
 source:
   path: ../../apps/report-writer
 build:
-  number: 16
+  number: 17
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
   python:
     entry_points:
     - report-writer = report_writer:main
-  string: py_16
+  string: py_17
 requirements:
   host:
   - python >=3.10
@@ -22,7 +22,7 @@ requirements:
   - setuptools >=61
   run:
   - python >=3.10
-  - conda-model-core ==0.1.0 py_18
+  - conda-model-core >=0.2,<0.3
   - gemma-2-27b ==1.0.0 gguf_*
   - llamacpp-engine >=0.3
 about:

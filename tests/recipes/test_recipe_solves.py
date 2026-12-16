@@ -176,7 +176,7 @@ def test_diffusers_solve_python_and_platform(
                     "name": name,
                     "base_url": url,
                     "build": (
-                        ("h_cuda_7" if cuda else "h_cpu_6")
+                        ("h_cuda_8" if cuda else "h_cpu_7")
                         if name == "diffusers-engine"
                         else ("cuda_0" if cuda else "cpu_0")
                     ),
@@ -214,13 +214,13 @@ def test_diffusers_solve_python_and_platform(
 @pytest.mark.parametrize(
     ("solver", "engine_build", "torch_build", "ok"),
     [
-        ("classic", "h_cpu_6", "cpu_0", True),
-        ("classic", "h_cpu_6", "cuda_0", True),
-        ("classic", "h_cuda_7", "cuda_0", True),
-        ("libmamba", "h_cuda_7", "cuda_0", True),
-        ("libmamba", "h_cpu_6", "cpu_0", False),
-        ("classic", "h_cuda_7", "cpu_0", False),
-        ("libmamba", "h_cuda_7", "cpu_0", False),
+        ("classic", "h_cpu_7", "cpu_0", True),
+        ("classic", "h_cpu_7", "cuda_0", True),
+        ("classic", "h_cuda_8", "cuda_0", True),
+        ("libmamba", "h_cuda_8", "cuda_0", True),
+        ("libmamba", "h_cpu_7", "cpu_0", False),
+        ("classic", "h_cuda_8", "cpu_0", False),
+        ("libmamba", "h_cuda_8", "cpu_0", False),
         ("classic", "h_other_2", "cuda_0", False),
         ("libmamba", "h_other_2", "cuda_0", False),
     ],
@@ -259,7 +259,7 @@ def test_diffusers_cuda_engine_selection(
             }
         )
         plan["z-image-turbo"] = {"build": check.__globals__["DIFFUSERS_BUILD"]}
-        plan["diffusers-engine"]["build"] = engine_build if cuda else "h_cpu_6"
+        plan["diffusers-engine"]["build"] = engine_build if cuda else "h_cpu_7"
         plan["pytorch"]["build"] = torch_build if cuda else "cpu_0"
         return plan
 
@@ -294,7 +294,7 @@ def _laya_link(channel: Path, runtime: str, **override: str) -> list[dict]:
     return [
         {
             "name": "laya-en-421m",
-            "build": "laya_f16_891102d_1113",
+            "build": "laya_f16_891102d_1114",
             "base_url": channel.as_uri(),
         },
         *({"name": name, "build": "0", "base_url": url} for name, url in names.items()),
@@ -351,8 +351,8 @@ def _gguf_decision_link(
 ) -> list[dict]:
     records = {
         name: {"build": build, "base_url": channel.as_uri()},
-        "llamacpp-engine": {"build": "h19", "base_url": channel.as_uri()},
-        "conda-model-core": {"build": "py_18", "base_url": channel.as_uri()},
+        "llamacpp-engine": {"build": "h20", "base_url": channel.as_uri()},
+        "conda-model-core": {"build": "py_19", "base_url": channel.as_uri()},
         "llama.cpp": {
             "build": "cpu_openblas_0",
             "version": "0.6.0",
@@ -410,7 +410,7 @@ def test_gguf_decision_builds_resolve_llama_cpp_0_6_on_main(
         name: builds[0]
         for name, builds in check.__globals__["DECISION_GGUF_MODELS"].items()
     }
-    defaults["laya-en-421m"] = "gguf_q80_c06528c_113"
+    defaults["laya-en-421m"] = "gguf_q80_c06528c_114"
     specs: list[str] = []
 
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -422,7 +422,7 @@ def test_gguf_decision_builds_resolve_llama_cpp_0_6_on_main(
                 {
                     "name": name,
                     "version": "1.0.0",
-                    "build": "laya_f16_891102d_1113",
+                    "build": "laya_f16_891102d_1114",
                     "base_url": channel.as_uri(),
                 }
             ]
@@ -478,7 +478,7 @@ def test_bare_laya_gguf_default_only_under_classic_on_osx_arm64(
         name: builds[0]
         for name, builds in check.__globals__["DECISION_GGUF_MODELS"].items()
     }
-    defaults["laya-en-421m"] = "gguf_q80_c06528c_113"
+    defaults["laya-en-421m"] = "gguf_q80_c06528c_114"
 
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         name = command[-1].split("[", 1)[0]
@@ -552,9 +552,9 @@ def _whisper_run(
     whisper_link = _record("whisper.cpp", whisper["version"], whisper["build"], runtime)
     llama_stack = {
         "bge-small-en": _record(
-            "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1017", ours
+            "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1018", ours
         ),
-        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h19", ours),
+        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h20", ours),
         "llama.cpp": _record("llama.cpp", llama_version, "mps_h404e123_100", runtime),
     }
     if whisper["depends"][-1].startswith("libllama"):
@@ -563,9 +563,9 @@ def _whisper_run(
         )
     whisper_stack = {
         "whisper-base-en": _record(
-            "whisper-base-en", "1.0.0", "ggml_f16_a03779c_1016", ours
+            "whisper-base-en", "1.0.0", "ggml_f16_a03779c_1017", ours
         ),
-        "whispercpp-engine": _record("whispercpp-engine", "1.8.0", "h16", ours),
+        "whispercpp-engine": _record("whispercpp-engine", "1.8.0", "h17", ours),
         "whisper.cpp": whisper_link,
     }
 
@@ -805,7 +805,7 @@ def test_gguf_decision_builds_do_not_resolve_on_forge(
         spec = command[-1]
         specs.append(spec)
         if spec == "laya-en-421m":
-            link = [{"name": spec, "build": "laya_f16_891102d_1113"}]
+            link = [{"name": spec, "build": "laya_f16_891102d_1114"}]
             plan = {"actions": {"LINK": link}}
             return subprocess.CompletedProcess(command, 0, stdout=json.dumps(plan))
         error = {"exception_name": "PackagesNotFoundError", "message": spec}

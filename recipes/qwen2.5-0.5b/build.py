@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from conda_model_runtime.ensure import load_pointer
+from conda_model_core.ensure import load_pointer
 
 recipe_dir = Path(os.environ["RECIPE_DIR"])
 license_file = Path(os.environ["SRC_DIR"]) / "Qwen2.5-0.5B-Instruct-GGUF-LICENSE"

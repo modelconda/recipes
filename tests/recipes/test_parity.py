@@ -164,7 +164,7 @@ def test_probe_file_errors(parity, tmp_path, content, message):
 
 
 def test_checked_in_laya_probes_are_valid_requests(parity):
-    from conda_model_runtime import decision
+    from conda_model_core import decision
 
     probes = parity["load_probes"](ROOT / "recipes" / "laya-en-421m" / "probes.json")
 

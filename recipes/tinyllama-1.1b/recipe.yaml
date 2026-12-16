@@ -5,7 +5,7 @@ context:
   pointer_file: conda-model.json
   quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 11
+  rebuild: 12
   build_number: ${{ rebuild + 100 }}
 package:
   name: ${{ name }}
@@ -31,9 +31,9 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-runtime ==0.1.0 py_17
+  - conda-model-core ==0.1.0 py_18
   run:
-  - airllm-engine ==0.1.0 h11
+  - airllm-engine ==0.1.0 h12
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   - __gpu_mem >=2
@@ -55,4 +55,4 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\tinyllama-1.1b\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-runtime ==0.1.0 py_17
+    - conda-model-core ==0.1.0 py_18

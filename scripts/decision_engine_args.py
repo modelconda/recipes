@@ -16,11 +16,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "runtime"))
 
-llama_server = importlib.import_module("conda_model_runtime.llama_server")
-validate_pointer = importlib.import_module(
-    "conda_model_runtime.ensure"
-).validate_pointer
-exceptions = importlib.import_module("conda_model_runtime.exceptions")
+llama_server = importlib.import_module("conda_model_core.llama_server")
+validate_pointer = importlib.import_module("conda_model_core.ensure").validate_pointer
+exceptions = importlib.import_module("conda_model_core.exceptions")
 AppError = exceptions.AppError
 DecisionEngineError = exceptions.DecisionEngineError
 PointerValidationError = exceptions.PointerValidationError

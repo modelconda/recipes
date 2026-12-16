@@ -6,7 +6,7 @@ context:
   quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] if load_from_file(pointer_file)["files"]
     else "nofiles" }}
-  rebuild: 15
+  rebuild: 16
   build_number: ${{ 1000 + rebuild }}
 package:
   name: ${{ name }}
@@ -31,7 +31,7 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-runtime ==0.1.0 py_17
+  - conda-model-core ==0.1.0 py_18
   run:
   - if: format == "onnx"
     then: onnx-engine ==1.20.0
@@ -56,4 +56,4 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\phi-3-mini\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-runtime ==0.1.0 py_17
+    - conda-model-core ==0.1.0 py_18

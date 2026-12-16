@@ -9,8 +9,8 @@ build:
   # The CUDA build has a higher build number, but selection is preferred, not guaranteed. Request
   # diffusers-engine[build=h_cuda_*] when CUDA is required and verify the resolved engine and
   # PyTorch builds. Without __cuda only the CPU build is installable (osx-arm64 gets MPS from it).
-  number: ${{ 6 if cuda_enabled else 5 }}
-  string: ${{ "h_cuda_6" if cuda_enabled else "h_cpu_5" }}
+  number: ${{ 7 if cuda_enabled else 6 }}
+  string: ${{ "h_cuda_7" if cuda_enabled else "h_cpu_6" }}
   noarch: generic
   script:
   - if: unix
@@ -23,7 +23,7 @@ build:
     - copy /Y "%RECIPE_DIR%\conda-model-engine.json" "%PREFIX%\share\conda-model\engines\diffusers-engine\conda-model-engine.json"
 requirements:
   run:
-  - conda-model-diffusers ==0.1.0 py_6
+  - conda-model-diffusers ==0.1.0 py_7
   - if: not cuda_enabled
     then: pytorch
   - if: cuda_enabled and ecosystem == "main"

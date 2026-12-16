@@ -1,6 +1,6 @@
 schema_version: 1
 context:
-  rebuild: 26
+  rebuild: 27
   default_quant: ${{ "q4_k_m" if format == "gguf" else ("4bit" if format == "mlx" else ("bf16" if format == "safetensors"
     else "int4")) }}
   build_number: ${{ rebuild + (1000 if format == "gguf" else 0) + (100 if quant == default_quant else 0) }}
@@ -36,16 +36,16 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-core ==0.1.0 py_18
+  - conda-model-core >=0.2,<0.3
   run:
   - if: format == "gguf"
-    then: llamacpp-engine ==0.3.0 h19
+    then: llamacpp-engine ==0.3.0 h20
   - if: format == "mlx"
-    then: mlx-engine ==0.20.0 h18
+    then: mlx-engine ==0.20.0 h19
   - if: format == "gptq"
-    then: vllm-engine ==0.6.0 cuda17
+    then: vllm-engine ==0.6.0 cuda18
   - if: format == "safetensors"
-    then: airllm-engine ==0.1.0 h12
+    then: airllm-engine ==0.1.0 h13
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   - qwen2.5-0.5b-gguf <0
@@ -62,7 +62,7 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\qwen2.5-0.5b\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-core ==0.1.0 py_18
+    - conda-model-core >=0.2,<0.3
 about:
   homepage: ${{ "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct" if format == "safetensors" else "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF"
     }}

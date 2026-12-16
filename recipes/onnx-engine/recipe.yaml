@@ -3,8 +3,8 @@ package:
   name: onnx-engine
   version: 1.20.0
 build:
-  number: ${{ 17 if cuda_enabled else 16 }}
-  string: ${{ "h_cuda_17" if cuda_enabled else "h_cpu_16" }}
+  number: ${{ 18 if cuda_enabled else 17 }}
+  string: ${{ "h_cuda_18" if cuda_enabled else "h_cpu_17" }}
   noarch: generic
   script:
   - if: unix
@@ -25,7 +25,7 @@ requirements:
     then: onnxruntime >=1.22.2,<2 *_cuda*
   - if: cuda_enabled
     then: __cuda >=12
-  - conda-model-core ==0.1.0 py_18
+  - conda-model-core >=0.2,<0.3
 tests:
 - script: python -c "import onnxruntime"
 - script:

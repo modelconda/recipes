@@ -1,14 +1,14 @@
 schema_version: 1
 context:
-  version: 0.1.0
+  version: 0.2.0
 package:
   name: conda-model-core
   version: ${{ version }}
 source:
   path: ../../runtime
 build:
-  number: 18
-  string: py_18
+  number: 19
+  string: py_19
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
   python:

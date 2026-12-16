@@ -6,7 +6,7 @@ context:
   pointer_file: ${{ "conda-model.json" if quant == default_quant else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 8
+  rebuild: 9
   # A native GGUF decision model: llama.cpp is its only engine, so every build carries the format
   # tier, and +100 marks the default quant.
   build_number: ${{ rebuild + 1000 + (100 if quant == default_quant else 0) }}
@@ -35,9 +35,9 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-core ==0.1.0 py_18
+  - conda-model-core >=0.2,<0.3
   run:
-  - llamacpp-engine ==0.3.0 h19
+  - llamacpp-engine ==0.3.0 h20
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   - __gpu_mem >=4
@@ -59,4 +59,4 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\lev\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-core ==0.1.0 py_18
+    - conda-model-core >=0.2,<0.3

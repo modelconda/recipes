@@ -109,17 +109,19 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
   `build.number` **and** the `build.string` token that encodes it (`h4` → `h5`, `py_4` → `py_5`).
   Engines with a CUDA and a CPU build (`onnx-engine`, `diffusers-engine`) bump both and keep the
   CUDA build one higher (`h_cuda_1`/`h_cpu_0` → `h_cuda_2`/`h_cpu_1`).
-- **Propagate:** when you bump a package, update every recipe that pins that package's exact
-  build (`conda-model-core 0.1.0 py_5`, `llamacpp-engine 0.3.0 h5`) and bump those recipes
-  too. Wildcard pins (`qwen2.5-0.5b 1.0.0 gguf_q4km_*`) need no change. The AirLLM chain is
-  `conda-model-core` → `conda-model-airllm` (pins `conda-model-core 0.1.0 py_N`) → `airllm-engine` (pins
-  `conda-model-airllm 0.1.0 py_N`) → the AirLLM model builds (pin `airllm-engine 0.1.0 hN`). The Laya
-  chain is the same shape: `conda-model-core` → `conda-model-laya` (pins `conda-model-core 0.1.0 py_N`) →
-  `laya-engine` (pins `conda-model-laya 0.1.0 py_N`) → `laya-en-421m` (pins
-  `laya-engine 0.1.0 hN`). The diffusers chain is `conda-model-core` → `conda-model-diffusers` (pins
-  `conda-model-core 0.1.0 py_N`) → `diffusers-engine` (pins `conda-model-diffusers 0.1.0 py_N`)
-  → `z-image-turbo` (pins `diffusers-engine ==0.1.0` by version only, so the solver can pick the
-  CUDA or CPU build; bump `rebuild` when the engine changes anyway).
+- **Core is a range, not a build.** Every recipe depends on `conda-model-core >=0.2,<0.3`, so a
+  core rebuild or patch release changes no other recipe. Bump the range only for a new minor
+  series, and bump every recipe that carries it in the same commit.
+- **Propagate:** when you bump an engine or adapter, update every recipe that pins its exact
+  build (`llamacpp-engine 0.3.0 h5`) and bump those recipes too. Wildcard pins
+  (`qwen2.5-0.5b 1.0.0 gguf_q4km_*`) need no change. The AirLLM chain is `conda-model-airllm` →
+  `airllm-engine` (pins `conda-model-airllm 0.1.0 py_N`) → the AirLLM model builds (pin
+  `airllm-engine 0.1.0 hN`). The Laya chain is the same shape: `conda-model-laya` → `laya-engine`
+  (pins `conda-model-laya 0.1.0 py_N`) → `laya-en-421m` (pins `laya-engine 0.1.0 hN`). The
+  diffusers chain is `conda-model-diffusers` → `diffusers-engine` (pins
+  `conda-model-diffusers 0.1.0 py_N`) → `z-image-turbo` (pins `diffusers-engine ==0.1.0` by
+  version only, so the solver can pick the CUDA or CPU build. Bump `rebuild` when the engine
+  changes anyway).
 - **Update hardcoded expectations:** `scripts/test_recipes.py` and `README.md` assert concrete
   build numbers/strings, and the standalone manifests (`standalone/*/pixi.toml`) pin exact
   `doc-summarizer` and `qwen2.5-0.5b-weights` builds; update them to the new rendered values in

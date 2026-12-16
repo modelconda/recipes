@@ -67,7 +67,7 @@ the pointer `layout` is used.
 | Embeddings | `embedding` | `gguf` → llamacpp | Single file | Solve-only in this POC. |
 | Vision → text | `image-text-to-text` | `gguf` → llamacpp | Two files: the model and its `mmproj` projector | Both files in one pointer; the projector is not a separate build. |
 | Speech → text | `speech-to-text` | `ggml` → whispercpp | Single file | `whisper.cpp` is on both ecosystems for every subdir. |
-| Decision | `decision` | `gguf` → llamacpp (main channel only for now, modelconda/infra#58) | Single file | llama-server's `/v1/systemone` accepts a narrower request shape than Laya's own app. The maintainers accepted that when they retired the interim Laya engine. |
+| Decision | `decision` | `gguf` → llamacpp (main channel only until conda-forge/llama.cpp-feedstock#166 is released) | Single file | llama-server's `/v1/systemone` accepts a narrower request shape than Laya's own app. The maintainers accepted that when they retired the interim Laya engine. |
 | Text → image | `text-to-image` | `diffusers` → diffusers (CUDA build, or CPU/MPS build) | Whole pipeline tree: `<dir>__<file>` flat names plus `layout`; `generation` defaults | Tier 1 for any pipeline class shipped by the oldest ecosystem diffusers (currently 0.39 on `pkgs/main`) whose components are all diffusers or transformers classes. |
 
 Text-to-image candidates evaluated in October 2026:

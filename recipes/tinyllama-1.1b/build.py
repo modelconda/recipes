@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from conda_model_runtime.ensure import load_pointer
+from conda_model_core.ensure import load_pointer
 
 recipe_dir = Path(os.environ["RECIPE_DIR"])
 pointer_name = sys.argv[1] if len(sys.argv) > 1 else "conda-model.json"

@@ -4,7 +4,7 @@
 The pointer pins every file by sha256 and size. For LFS files these come from the Hub tree API
 (``/api/models/<repo>/tree/<rev>`` reports ``lfs.oid``, the sha256 of the content). Small non-LFS
 files carry only a git blob id there, so they are downloaded from the pinned revision and hashed
-locally. The result is validated with ``conda_model_runtime.ensure.validate_pointer`` before it is
+locally. The result is validated with ``conda_model_core.ensure.validate_pointer`` before it is
 written, so a pointer this script emits is one the runtime accepts.
 
     python scripts/make_hf_pointer.py \\
@@ -46,8 +46,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "runtime"))
 
-from conda_model_runtime.ensure import validate_pointer  # noqa: E402
-from conda_model_runtime.exceptions import PointerValidationError  # noqa: E402
+from conda_model_core.ensure import validate_pointer  # noqa: E402
+from conda_model_core.exceptions import PointerValidationError  # noqa: E402
 
 HF = "https://huggingface.co"
 DEFAULT_EXCLUDE = (

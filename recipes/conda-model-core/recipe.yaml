@@ -2,18 +2,18 @@ schema_version: 1
 context:
   version: 0.1.0
 package:
-  name: conda-model-runtime
+  name: conda-model-core
   version: ${{ version }}
 source:
   path: ../../runtime
 build:
-  number: 17
-  string: py_17
+  number: 18
+  string: py_18
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
   python:
     entry_points:
-    - cm = conda_model_runtime.cli:main
+    - cm = conda_model_core.cli:main
 requirements:
   host:
   - python >=3.10
@@ -23,7 +23,7 @@ requirements:
   - python >=3.10
 tests:
 - script:
-  - python -c "import conda_model_runtime"
+  - python -c "import conda_model_core"
   - python -m pip check
   - cm --help
   - if: unix

@@ -161,7 +161,7 @@ decides whether the model can join and which tier of change it needs.
 Each model format and quantization variant selects a checked-in pointer file. The selected pointer
 is the source of truth for package metadata, plugin prefetch, runtime materialization, and dispatch.
 Do not generate a second copy under `info/`. The build script loads that file through
-`conda_model_runtime.ensure.load_pointer` before installing its normalized JSON representation
+`conda_model_core.ensure.load_pointer` before installing its normalized JSON representation
 beneath the same canonical path:
 
 ```text
@@ -261,7 +261,7 @@ third-party license information.
 A new engine is a tier 3 change in the [model admission strategy](explanation/model-strategy.md);
 check there first whether an existing engine and a pointer `layout` already cover the model.
 
-An engine package declares the real runtime it delegates to and depends on `conda-model-runtime`.
+An engine package declares the real runtime it delegates to and depends on `conda-model-core`.
 Keep engine choice explicit in the model pointer. Hardware metadata may refuse a declared engine, but
 must not select another one. Every executable path must go through the runtime's prefix resolver so
 it works in POSIX `bin`, Windows `Library/bin`, and Windows `Scripts` layouts. Windows engines must

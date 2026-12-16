@@ -7,7 +7,7 @@ import os
 import shutil
 from pathlib import Path
 
-from conda_model_runtime.ensure import load_pointer
+from conda_model_core.ensure import load_pointer
 
 recipe_dir = Path(os.environ["RECIPE_DIR"])
 pointer = load_pointer(

@@ -1,12 +1,12 @@
 schema_version: 1
 package:
-  name: conda-model-plugin
+  name: conda-model
   version: 0.1.0
 source:
   path: ../../plugin
 build:
-  number: 22
-  string: py_22
+  number: 23
+  string: py_23
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:
@@ -17,11 +17,11 @@ requirements:
   run:
   - python >=3.10
   - conda >=25.5
-  - conda-model-runtime ==0.1.0 py_17
+  - conda-model-core ==0.1.0 py_18
   - nvidia-ml-py
 tests:
 - script:
-  - python -c "import conda_model_plugin"
+  - python -c "import conda_model"
   - python -m pip check
   - python -m conda model --help
   requirements:

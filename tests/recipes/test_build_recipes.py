@@ -23,7 +23,7 @@ def test_batch_build_preserves_ecosystem_and_embedded_tests(
 ):
     builder = load_builder()
     recipes = tmp_path / "recipes"
-    for name in ("conda-model-runtime", "qwen2.5-0.5b-weights", "doc-summarizer"):
+    for name in ("conda-model-core", "qwen2.5-0.5b-weights", "doc-summarizer"):
         directory = recipes / name
         directory.mkdir(parents=True)
         (directory / "recipe.yaml").write_text("schema_version: 1\n")
@@ -65,7 +65,7 @@ def test_keep_build_uses_native_option_without_skipping_archive_tests(
 def test_optional_weights_and_cpu_archive_tests(tmp_path, monkeypatch):
     builder = load_builder()
     recipes = tmp_path / "recipes"
-    for name in ("conda-model-runtime", "qwen2.5-0.5b-weights", "doc-summarizer"):
+    for name in ("conda-model-core", "qwen2.5-0.5b-weights", "doc-summarizer"):
         directory = recipes / name
         directory.mkdir(parents=True)
         (directory / "recipe.yaml").write_text("schema_version: 1\n")

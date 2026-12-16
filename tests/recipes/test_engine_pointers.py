@@ -1,9 +1,9 @@
 from pathlib import Path
 
+from conda_model_core import ensure
 from conda_model_diffusers import generation
 from conda_model_diffusers import layout as diffusers_layout
 from conda_model_laya import layout as laya_layout
-from conda_model_runtime import ensure
 
 ROOT = Path(__file__).resolve().parents[2]
 

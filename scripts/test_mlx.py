@@ -89,7 +89,7 @@ def main() -> int:
         verify = """
 import sys
 from pathlib import Path
-from conda_model_runtime.ensure import load_pointer, materialization_complete
+from conda_model_core.ensure import load_pointer, materialization_complete
 pointer = load_pointer(sys.argv[1])
 assert pointer["format"] == "mlx" and pointer["engine"] == "mlx-engine"
 assert materialization_complete(pointer, str(Path(sys.argv[1]).parent))

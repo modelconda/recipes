@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from conda_model_runtime.ensure import load_pointer
+from conda_model_core.ensure import load_pointer
 
 recipe_dir = Path(os.environ["RECIPE_DIR"])
 # The Hugging Face repo ships no LICENSE file; its card declares Apache-2.0, and the authors' GitHub

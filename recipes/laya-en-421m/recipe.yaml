@@ -7,7 +7,7 @@ context:
   pointer_file: ${{ "conda-model.json" if format == "laya" else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 12
+  rebuild: 13
   # The interim laya build is the default (+1000) on both channels. The GGUF builds (main channel
   # only) matched it on probes.json (scripts/parity.py) but stay explicit-only until llama-server
   # accepts every request Laya's app accepts. +100 marks each format's preferred quant.
@@ -39,12 +39,12 @@ build:
 requirements:
   host:
   - python >=3.10
-  - conda-model-runtime ==0.1.0 py_17
+  - conda-model-core ==0.1.0 py_18
   run:
   - if: format == "laya"
-    then: laya-engine ==0.1.0 h11
+    then: laya-engine ==0.1.0 h12
   - if: format == "gguf"
-    then: llamacpp-engine ==0.3.0 h18
+    then: llamacpp-engine ==0.3.0 h19
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   ignore_run_exports:
@@ -60,7 +60,7 @@ tests:
     then: if not exist "%PREFIX%\share\conda-model\laya-en-421m\conda-model.json" exit 1
   requirements:
     run:
-    - conda-model-runtime ==0.1.0 py_17
+    - conda-model-core ==0.1.0 py_18
 about:
   homepage: ${{ "https://huggingface.co/convaiinnovations/laya" if format == "laya" else "https://huggingface.co/ggml-org/Laya-GGUF" }}
   summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer for ${{ load_from_file(pointer_file)["engine"] }}${{ " (interim)" if format == "laya" else "" }}

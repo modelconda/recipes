@@ -11,8 +11,8 @@ import urllib.error
 from pathlib import Path
 
 import pytest
-from conda_model_runtime import llama_server
-from conda_model_runtime.exceptions import AppError, DecisionEngineError
+from conda_model_core import llama_server
+from conda_model_core.exceptions import AppError, DecisionEngineError
 
 ROOT = Path(__file__).resolve().parents[2]
 DECISION_POINTERS = {

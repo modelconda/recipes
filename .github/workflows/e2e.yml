@@ -110,15 +110,15 @@ jobs:
       - name: Install the plugin into base + verify discovery
         run: |
           # Installed as a conda package (NOT pip): its dist-info `[conda] conda-model =
-          # conda_model_plugin` entry point is what registers the `conda model` subcommand.
-          conda install -n base -c ./channel -c defaults --override-channels -y conda-model-plugin
+          # conda_model` entry point is what registers the `conda model` subcommand.
+          conda install -n base -c ./channel -c defaults --override-channels -y conda-model
           # `conda model --help` exiting 0 proves the entry point loaded the subcommand.
           conda model --help
 
       - name: Create working env + install the application
         run: |
           # One solve pulls doc-summarizer -> qwen2.5-0.5b -> llamacpp-engine -> real llama.cpp
-          # plus conda-model-runtime. There is no weight download here because
+          # plus conda-model-core. There is no weight download here because
           # CONDA_MODEL_PREFETCH=0 leaves the optional pre-warm disabled.
           conda create -n ml -y python=3.13
           conda install -n ml -c ./channel -c defaults --override-channels -y doc-summarizer
@@ -144,7 +144,7 @@ jobs:
           cache="${{ github.workspace }}/conda-model-cache"
           marker="$cache/.conda-model-cache-v1"
           if [ -d "$cache" ] && [ ! -f "$marker" ]; then
-            printf 'owned by conda-model-runtime\n' > "$marker"
+            printf 'owned by conda-model-core\n' > "$marker"
           fi
 
       - name: Fetch + verify weights (fail loudly)
@@ -228,7 +228,7 @@ jobs:
 
       - name: Install the plugin into base
         run: |
-          conda install -n base -c ./channel -c defaults --override-channels -y conda-model-plugin
+          conda install -n base -c ./channel -c defaults --override-channels -y conda-model
           conda model --help
           echo "MODEL_CACHE=$(conda info --base)/conda-model-cache" >> "$GITHUB_ENV"
 
@@ -350,7 +350,7 @@ jobs:
 
       - name: Install the plugin into base
         run: |
-          conda install -n base -c ./channel -c defaults --override-channels -y conda-model-plugin
+          conda install -n base -c ./channel -c defaults --override-channels -y conda-model
           conda model --help
           echo "MODEL_CACHE=$(conda info --base)/conda-model-cache" >> "$GITHUB_ENV"
 
@@ -509,7 +509,7 @@ jobs:
 
       - name: Install the plugin into base
         run: |
-          conda install -n base -c ./channel -c defaults --override-channels -y conda-model-plugin
+          conda install -n base -c ./channel -c defaults --override-channels -y conda-model
           conda model --help
 
       - name: Install every decision build into its own env
@@ -556,7 +556,7 @@ jobs:
         run: |
           marker="$CONDA_MODEL_CACHE/.conda-model-cache-v1"
           if [ -d "$CONDA_MODEL_CACHE" ] && [ ! -f "$marker" ]; then
-            printf 'owned by conda-model-runtime\n' > "$marker"
+            printf 'owned by conda-model-core\n' > "$marker"
           fi
 
       - name: Fetch + verify weights (fail loudly)
@@ -715,7 +715,7 @@ jobs:
           build = link["z-image-turbo"].get("build_string") or link["z-image-turbo"]["build"]
           assert build.startswith("diffusers_f32_"), build
           engine = link["diffusers-engine"].get("build_string") or link["diffusers-engine"]["build"]
-          assert engine == "h_cpu_3", engine  # no CUDA on this runner
+          assert engine == "h_cpu_6", engine  # no CUDA on this runner
           for absent in ("llamacpp-engine", "airllm-engine", "laya-engine"):
               assert absent not in link, absent
           print(build, engine, link["diffusers"]["version"], link["pytorch"]["version"])
@@ -725,7 +725,7 @@ jobs:
         run: |
           conda create -n img -y --override-channels \
             -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" python=3.12 diffusers-engine
-          conda list -n img diffusers-engine | grep -q h_cpu_3
+          conda list -n img diffusers-engine | grep -q h_cpu_6
           prefix="$(conda info --base)/envs/img"
           mkdir -p "$prefix/share/conda-model/$FIXTURE"
           cp "tests/recipes/fixtures/$FIXTURE/conda-model.json" "$prefix/share/conda-model/$FIXTURE/"
@@ -831,7 +831,7 @@ jobs:
         run: |
           marker="$CONDA_MODEL_CACHE/.conda-model-cache-v1"
           if [ -d "$CONDA_MODEL_CACHE" ] && [ ! -f "$marker" ]; then
-            printf 'owned by conda-model-runtime\n' > "$marker"
+            printf 'owned by conda-model-core\n' > "$marker"
           fi
 
       - name: Fetch, serve, and swap both models

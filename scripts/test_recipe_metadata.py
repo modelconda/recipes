@@ -61,15 +61,15 @@ def _assert_existing_update(
 ) -> None:
     # These identities and dependencies were emitted by the original #35 recipes.
     previous = (
-        ("conda-model-runtime", "py_2", 2, ["python >=3.10"]),
+        ("conda-model-core", "py_2", 2, ["python >=3.10"]),
         (
-            "conda-model-plugin",
+            "conda-model",
             "py_2",
             2,
             [
                 "python >=3.10",
                 "conda >=25.5",
-                "conda-model-runtime 0.1.0 py_2",
+                "conda-model-core 0.1.0 py_2",
                 "nvidia-ml-py",
             ],
         ),
@@ -77,7 +77,7 @@ def _assert_existing_update(
             "llamacpp-engine",
             "h2",
             2,
-            ["llama.cpp >=0.0.10241,<0.0.10242", "conda-model-runtime 0.1.0 py_2"],
+            ["llama.cpp >=0.0.10241,<0.0.10242", "conda-model-core 0.1.0 py_2"],
         ),
         ("qwen2.5-0.5b", "gguf_q4km_74a4da8", 4, ["llamacpp-engine 0.3.0 h2"]),
         (
@@ -86,7 +86,7 @@ def _assert_existing_update(
             2,
             [
                 "python >=3.10",
-                "conda-model-runtime 0.1.0 py_2",
+                "conda-model-core 0.1.0 py_2",
                 "qwen2.5-0.5b 1.0.0 gguf_q4km_*",
             ],
         ),
@@ -132,7 +132,7 @@ def _assert_existing_update(
     result = Resolve({record: record for record in records}).install(
         [
             MatchSpec(name)
-            for name in ("doc-summarizer", "conda-model-plugin", "qwen2.5-0.5b-weights")
+            for name in ("doc-summarizer", "conda-model", "qwen2.5-0.5b-weights")
         ],
         installed=[*installed, *external],
     )
@@ -171,11 +171,11 @@ def main(argv: list[str] | None = None) -> int:
     if swap:
         assert ecosystem == "main", swap
         assert len(swap) == 1, swap
-        assert swap[0].build == "py_3" and swap[0].build_number == 3
+        assert swap[0].build == "py_4" and swap[0].build_number == 4
         assert MatchSpec("llama-swap ==262") in [
             MatchSpec(dep) for dep in swap[0].depends
         ]
-        assert MatchSpec("conda-model-runtime ==0.1.0 py_17") in [
+        assert MatchSpec("conda-model-core ==0.1.0 py_18") in [
             MatchSpec(dep) for dep in swap[0].depends
         ]
         assert MatchSpec("__unix") in [MatchSpec(dep) for dep in swap[0].depends]
@@ -198,8 +198,8 @@ def main(argv: list[str] | None = None) -> int:
         *[
             record
             for name in (
-                "conda-model-runtime",
-                "conda-model-plugin",
+                "conda-model-core",
+                "conda-model",
                 "llamacpp-engine",
             )
             for record in _render(name, config, ecosystem)

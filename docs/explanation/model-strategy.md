@@ -48,13 +48,13 @@ Answer these in order. The first "no" decides the outcome.
 
 Most debates come down to this: what does the change touch?
 
-| Tier | Change | Touches | Runtime bump |
+| Tier | Change | Touches | Core bump |
 |---|---|---|---|
 | 0 | A new build of an existing package (another quant or format) | That model recipe: one variant, one pointer, `rebuild` | No |
 | 1 | A new model on an existing engine and task | A new model recipe, tests, docs | No |
 | 2 | A new pointer key or adapter behaviour (e.g. `generation`) | The adapter, then the engine pin, then each model's `rebuild` | No |
 | 3 | A new engine for an existing task | Engine and adapter recipes, a dispatch-table entry | **Yes**, propagated to every pin |
-| 4 | A new task | Runtime and plugin CLI contract, the dispatch matrix, docs | **Yes** |
+| 4 | A new task | Core and plugin CLI contract, the dispatch matrix, docs | **Yes** |
 
 Prefer the lowest tier that works. A request that looks like tier 3 or 4 is often tier 0 or 1 once
 the pointer `layout` is used.

@@ -4,9 +4,9 @@ The local channel is built from checked-in recipes under `recipes/`.
 [The build script](../scripts/build_recipes.py) discovers and builds them, and
 [the package catalog](packages.md) describes the models and engines.
 
-The runtime and plugin are `noarch: python` packages. Engine wrappers carry launch descriptors and
+`conda-model-core` and the plugin are `noarch: python` packages. Engine wrappers carry launch descriptors and
 dependencies on the real runtimes from `defaults`. Each model build contains its selected
-pointer without weight files. Consumer applications depend on models and use the runtime for
+pointer without weight files. Consumer applications depend on models and use `conda-model-core` for
 weight materialization and execution.
 
 `qwen2.5-0.5b-weights` is an optional recipe for the fully offline standalone POC. It is
@@ -14,10 +14,10 @@ not part of the normal channel build. The package owns only the pinned GGUF and 
 the matching pointer content. Compatible packaging rebuilds may share that content.
 
 The canonical artifacts use build numbers and build strings above the legacy hand-built packages.
-Their dependency floors keep a new plugin, engine, or model from retaining an old runtime beneath it.
+Their dependency floors keep a new plugin, engine, or model from retaining an old `conda-model-core` beneath it.
 These artifacts are for local integration until
 conda-model-poc#7 adds and bundles the repository's
-project license. Do not publish the runtime, plugin, or engine before that release prerequisite lands.
+project license. Do not publish `conda-model-core`, the plugin, or an engine before that release prerequisite lands.
 
 ## Package identities and existing environments
 
@@ -44,7 +44,7 @@ Run the build with `--keep-build` to retain intermediate prefixes in that case:
 and any real build or test failure still stops the command. This option uses more
 disk space. Close Finder windows before manually removing the retained build trees.
 
-Use the locked package environment. It deliberately excludes the editable plugin and runtime used by
+Use the locked package environment. It deliberately excludes the editable plugin and core package used by
 the development environment.
 
 ```bash
@@ -92,8 +92,8 @@ release gates.
 
 `standalone/doc-summarizer/pixi.toml` defines the `osx-arm64` source environment for the embedded
 application. It pins Python 3.13 and the canonical `doc-summarizer` package. The application package
-then resolves the model pointer, llama.cpp engine contract, real llama.cpp package, and shared
-runtime from the repository-owned channel and `defaults`.
+then resolves the model pointer, llama.cpp engine contract, real llama.cpp package, and
+`conda-model-core` from the repository-owned channel and `defaults`.
 
 `.github/workflows/standalone.yml` and `.github/workflows/standalone-offline.yml` call the shared
 `.github/workflows/standalone-build.yml` implementation. It invokes the conda-ship GitHub Action
@@ -133,7 +133,7 @@ The executable is one distribution file. Its first run creates the managed
 prefix named `conda-model-doc-summarizer` in the platform user-data directory. The offline form uses
 `conda-model-doc-summarizer-offline`. Deleting only an executable leaves its prefix and model data in
 place. conda-ship 0.9.0 can also retain extracted packages in Rattler's shared cache, so deleting the
-offline prefix does not prove that every cached copy of the GGUF is gone. The current runtime has no
+offline prefix does not prove that every cached copy of the GGUF is gone. `conda-model-core` has no
 uninstall command for both locations.
 
 Use the channel with stock conda or Pixi alongside its ecosystem's runtime channel: `defaults` for
@@ -159,7 +159,7 @@ Before writing a pointer, walk the [model admission strategy](explanation/model-
 decides whether the model can join and which tier of change it needs.
 
 Each model format and quantization variant selects a checked-in pointer file. The selected pointer
-is the source of truth for package metadata, plugin prefetch, runtime materialization, and dispatch.
+is the source of truth for package metadata, plugin prefetch, materialization, and dispatch.
 Do not generate a second copy under `info/`. The build script loads that file through
 `conda_model_core.ensure.load_pointer` before installing its normalized JSON representation
 beneath the same canonical path:
@@ -208,13 +208,13 @@ keeps unknown keys and checks every known optional field when present.
 The id `engines` is reserved case-insensitively for descriptor content under
 `share/conda-model/engines/`; never use `engines` or any case variant as a `model_id`. This portable
 rule keeps model and descriptor directories distinct on case-insensitive filesystems. Validate
-pointers with the runtime validator and the canonical repo-root
+pointers with the `conda-model-core` validator and the canonical repo-root
 [pointer JSON Schema](../schemas/conda-model.v2.schema.json). The
 {download}`draft pointer CEP <../spec/ceps/cep-XXXX-model-pointer-files.md>` records the portable contract and
 the cross-field checks that JSON Schema cannot express.
 
 For a GGUF decision pointer, author `engine_args` with the shared helper rather than deriving a
-second set of flags in a recipe or runtime handler:
+second set of flags in a recipe or a `conda-model-core` handler:
 
 ```bash
 python scripts/decision_engine_args.py --write
@@ -263,7 +263,7 @@ check there first whether an existing engine and a pointer `layout` already cove
 
 An engine package declares the real runtime it delegates to and depends on `conda-model-core`.
 Keep engine choice explicit in the model pointer. Hardware metadata may refuse a declared engine, but
-must not select another one. Every executable path must go through the runtime's prefix resolver so
+must not select another one. Every executable path must go through the prefix resolver in `conda-model-core` so
 it works in POSIX `bin`, Windows `Library/bin`, and Windows `Scripts` layouts. Windows engines must
 provide native executables: `.bat` and `.cmd` wrappers are refused to avoid shell interpretation.
 
@@ -283,7 +283,7 @@ share/conda-model/engines/<engine>/conda-model-engine.json
 Use `schema_version: 1`, set `engine` to the directory and package name, name the wrapped `runtime`,
 and provide a `serve` object keyed by exact pointer task. An engine with no server ships
 `"serve": {}`; this distinguishes a known engine without a serve path from an incomplete engine
-installation. Repository tests validate every checked-in descriptor with both the runtime validator
+installation. Repository tests validate every checked-in descriptor with both the `conda-model-core` validator
 and the canonical repo-root
 [engine descriptor JSON Schema](../schemas/conda-model-engine.v1.schema.json). Do not add Python to a
 `noarch: generic` engine's host requirements just to validate at build time.
@@ -300,11 +300,11 @@ Each non-empty serve entry declares:
 The proposed portable descriptor contract covers `schema_version`, `engine`, `runtime`, and `serve`.
 Conda-model adds optional `module`, `run`, and `chat` fields for its own execution paths. For a new
 engine implementing a supported task, package a Python adapter, set `module` to its dotted module
-name, and set the task's `run` mode to `python`. The runtime invokes it with the target prefix's
+name, and set the task's `run` mode to `python`. `conda-model-core` invokes it with the target prefix's
 Python in isolated mode, using the task-specific adapter hand-off; it does not need an engine-name
 handler. An engine with no run path should explicitly provide `"run": {}`; an absent `run` field is
-ambiguous and asks users to upgrade. The current native `run` and `chat` modes are built into the
-runtime and have a fixed vocabulary: adding another native mode requires a runtime and
+ambiguous and asks users to upgrade. The current native `run` and `chat` modes are built into
+`conda-model-core` and have a fixed vocabulary: adding another native mode requires a core and
 descriptor-vocabulary change, not just a descriptor. Do not invent an arbitrary verb DSL.
 
 For a decision server, conda-model additionally requires `run.decision` to be `python` or
@@ -320,7 +320,7 @@ bind address. Without the decision run metadata conda-model refuses to serve and
 upgrade the engine.
 The compatibility check runs before advertising a serve capability or fetching weights. These are
 conda-model extension requirements, not mandatory fields in the proposed portable serve contract. See
-[runtime and engine version skew](how-it-works.md#runtime-and-engine-version-skew) before relying on
+[core and engine version skew](how-it-works.md#core-and-engine-version-skew) before relying on
 mixed client and engine versions.
 
 The serve launcher composes the resolved binary, descriptor template, authentication, pointer
@@ -359,7 +359,7 @@ new model (reference code only)
 - **The library recipe** (`recipes/airllm`): `noarch: python`, built from a pinned PyPI sdist or a
   tagged source release. It carries only the core dependencies, never optional extras.
 - **The adapter** (`recipes/conda-model-airllm`, source under `engines/airllm/`): a `noarch: python`
-  package. The runtime reads the installed pointer, resolves the target environment's Python, and
+  package. `conda-model-core` reads the installed pointer, resolves the target environment's Python, and
   invokes `python -I -m conda_model_airllm`; it never imports the reference runtime itself. The
   public commands remain `conda model run`/`decide`/`serve MODEL` and `cm`.
 - **The engine** (`recipes/airllm-engine`): a dependency bundle with no code of its own. Build it per

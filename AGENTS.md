@@ -83,8 +83,7 @@ published runtime that supports it**. All of these must hold:
 **Current case:** the GGUF decision builds (`laya-en-421m`, `julia-1`, `kev-0.8b`, `kev-4b`,
 `lev`). conda-forge's `llama.cpp 13209` serves `/v1/systemone`, but links OpenSSL 4 without
 declaring it, so it cannot load next to Python. Until conda-forge/llama.cpp-feedstock#166 is
-released, forge stays on `llama.cpp 10751` and these builds are main-only. Tracked in
-conda-forge/llama.cpp-feedstock#166.
+released, forge stays on `llama.cpp 10751` and these builds are main-only.
 
 **Why:** the alternative is to hold back a working model from every user because one ecosystem
 lags behind, or to fetch the newer runtime from a third channel. The first wastes a release that

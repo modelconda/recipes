@@ -186,9 +186,8 @@ keeps unknown keys and checks every known optional field when present.
 - **`layout`**: a map from a declared `filename` to a relative POSIX subpath of one or two
   components. Use it when the engine loads a nested checkpoint tree. Filenames stay single path
   components and weights are still materialized flat; only the engine adapter reads the map, to
-  arrange the files in a temp directory of its own. `laya-en-421m` maps
-  `tokenizer.json` → `tokenizer/tokenizer.json`, `tokenizer_config.json` →
-  `tokenizer/tokenizer_config.json`, and `config.json` → `encoder/config.json`. Each value must
+  arrange the files in a temp directory of its own. `z-image-turbo` maps
+  `text_encoder__config.json` → `text_encoder/config.json`, for example. Each value must
   pass the same path-component rules as a filename. Two files may not share a path, and a file's
   path may not double as a directory.
 - **`interface`**: the request/response contract the model serves, e.g. `"systemone/v1"` for a
@@ -242,7 +241,7 @@ A text-to-image pointer may also carry **`generation`** defaults (`num_inference
 override. Keeping them in the pointer keeps the adapter model-agnostic, so a new diffusers model is a
 recipe-only change.
 
-A pointer whose format a Python engine loads (`safetensors`, `laya`, `diffusers`) may never declare
+A pointer whose format a Python engine loads (`safetensors`, `diffusers`) may never declare
 a `.py` file, even when the upstream repository ships helper scripts next to the weights. The
 diffusers adapter also refuses any `model_index.json` component that is not a diffusers or
 transformers class, because diffusers would otherwise import it from the repository.
@@ -365,10 +364,10 @@ new model (reference code only)
 - **The engine** (`recipes/airllm-engine`): a dependency bundle with no code of its own. Build it per
   subdir only when it needs platform-specific dependencies.
 
-The first interim engine, `laya-engine` (`recipes/laya` → `recipes/conda-model-laya` from
-`engines/laya/` → `recipes/laya-engine`), is the worked example for a non-text task. Its model,
-`laya-en-421m`, uses the `laya` format token, a `layout` map for the nested checkpoint tree, and
-the `decision` task with its own `decide` verb and `/v1/systemone` serve contract.
+The first interim engine, `laya-engine`, wrapped Laya's reference runtime for the `decision` task.
+It was never published and was removed before the split, once conda-forge shipped a llama.cpp that
+serves `/v1/systemone`. `laya-en-421m` kept its package name, task, and `decide` verb, and gained
+GGUF builds on `llamacpp-engine`.
 
 Before writing any recipe, check every dependency on both ecosystems for each target subdir with
 `conda search --platform <subdir>`. Confirm that the PyPI name is really the model author's project.
@@ -405,8 +404,8 @@ the same answers from both builds, within a tolerance stated in the recipe or do
 won't reproduce probabilities exactly, so state what "the same" means: the same top answer, or a
 maximum probability difference. Parity also covers the request surface: the standard engine's
 released `serve` endpoint must accept every request the interim engine's endpoint accepts. A
-runtime shim that rewrites requests does not count. (`laya-en-421m` passed answer parity on
-llama.cpp 0.6.0 but not this one, so its GGUF builds are still explicit-only.) Once parity holds,
+runtime shim that rewrites requests does not count. The maintainers can accept a narrower request
+surface explicitly, as they did for `laya-en-421m`. Once parity holds,
 move the default format tier to the standard
 builds and bump `rebuild` again. An unpinned `conda update` then moves environments onto the standard
 engine. Say so in the release notes. Users who pinned the interim build keep it.

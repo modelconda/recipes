@@ -14,7 +14,7 @@ AGENTS.md, "Interim engines"); it is a CI script, not a user command.
 
 Example::
 
-    python scripts/parity.py laya-en-421m 'laya_f16_*' 'gguf_q80_*' \\
+    python scripts/parity.py laya-en-421m 'gguf_bf16_*' 'gguf_q80_*' \\
         --probes recipes/laya-en-421m/probes.json
 """
 
@@ -380,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("model")
     parser.add_argument(
-        "build_a", help="build glob of the reference build, e.g. 'laya_f16_*'"
+        "build_a", help="build glob of the reference build, e.g. 'gguf_bf16_*'"
     )
     parser.add_argument(
         "build_b", help="build glob of the candidate build, e.g. 'gguf_q80_*'"

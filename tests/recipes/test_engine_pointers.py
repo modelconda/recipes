@@ -6,17 +6,8 @@ import pytest
 from conda_model_core import engine_descriptor, ensure
 from conda_model_diffusers import generation
 from conda_model_diffusers import layout as diffusers_layout
-from conda_model_laya import layout as laya_layout
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def test_checked_in_laya_pointer_is_valid():
-    path = ROOT / "recipes" / "laya-en-421m" / "conda-model.json"
-    pointer = ensure.load_pointer(str(path))
-
-    assert pointer["files"][0]["filename"] == "model.safetensors"
-    assert set(laya_layout.placement(pointer).values()) == set(laya_layout.REQUIRED)
 
 
 def test_z_image_turbo_pointer_is_a_trusted_complete_pipeline():

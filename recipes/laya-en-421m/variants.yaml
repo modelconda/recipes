@@ -1,13 +1,9 @@
 format:
-- laya
 - gguf
 - gguf
 quant:
-- f16
 - q8_0
 - bf16
 zip_keys:
 - - format
   - quant
-ecosystem:
-- main

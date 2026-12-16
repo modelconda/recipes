@@ -14,7 +14,7 @@ from conda.models.records import PackageRecord
 from conda.resolve import Resolve
 
 ROOT = Path(__file__).resolve().parent.parent
-LLAMA_CPP_VERSIONS = {"main": "0.6.0", "forge": "10751"}
+LLAMA_CPP_VERSIONS = {"main": "0.6.0", "forge": "13209"}
 
 
 def _render(name: str, rendered: list[dict], ecosystem: str) -> list[PackageRecord]:

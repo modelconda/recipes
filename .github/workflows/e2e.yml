@@ -74,6 +74,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@v3
@@ -199,6 +202,9 @@ jobs:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@v3
@@ -330,6 +336,9 @@ jobs:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@v3
@@ -524,6 +533,9 @@ jobs:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@v3
@@ -614,141 +626,6 @@ jobs:
             echo "FAIL: temp layout trees survived: ${trees[*]}" >&2; exit 1
           fi
 
-  model-swap-e2e:
-    name: model-swap (main / ${{ matrix.subdir }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            subdir: linux-64
-          - os: macos-latest
-            subdir: osx-arm64
-    env:
-      CONDA_MODEL_NO_VRAM_GATE: "1"
-      CONDA_MODEL_PREFETCH: "0"
-      CONDA_MODEL_CACHE: ${{ github.workspace }}/conda-model-cache
-    defaults:
-      run:
-        shell: bash -el {0}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up conda
-        uses: conda-incubator/setup-miniconda@v3
-        with:
-          auto-update-conda: true
-          python-version: "3.13"
-          activate-environment: base
-
-      - name: Accept Anaconda channel Terms of Service
-        run: |
-          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
-          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
-
-      - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11
-        with:
-          run-install: false
-          cache: false
-          locked: false
-          global-environments: |
-            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
-
-      - name: Build main channel and install models
-        run: |
-          conda install -n base --yes --override-channels -c defaults conda-package-handling
-          python scripts/build_recipes.py --ecosystem main
-          conda create -n swap -y --override-channels -c ./channel -c defaults \
-            python=3.13 model-swap qwen2.5-0.5b gemma-2-2b
-          conda list -n swap qwen2.5-0.5b | grep -q gguf_q4km_
-          conda list -n swap gemma-2-2b | grep -q gguf_q4km_
-
-      - name: Restore weight cache
-        id: weights
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.CONDA_MODEL_CACHE }}
-          key: weights-model-swap-${{ runner.os }}-${{ hashFiles('recipes/qwen2.5-0.5b/conda-model.json', 'recipes/gemma-2-2b/conda-model.json') }}
-
-      - name: Claim the restored cache as conda-model-owned
-        run: |
-          marker="$CONDA_MODEL_CACHE/.conda-model-cache-v1"
-          if [ -d "$CONDA_MODEL_CACHE" ] && [ ! -f "$marker" ]; then
-            printf 'owned by conda-model-core\n' > "$marker"
-          fi
-
-      - name: Fetch, serve, and swap both models
-        timeout-minutes: 40
-        run: |
-          prefix="$(conda info --base)/envs/swap"
-          python - "$prefix" "$RUNNER_TEMP/model-swap.log" <<'EOF'
-          import json, os, signal, subprocess, sys, time, urllib.error, urllib.request
-
-          prefix, log_path = sys.argv[1:]
-          url = "http://127.0.0.1:8767"
-          def interrupted(signum, frame):
-              raise SystemExit(128 + signum)
-          signal.signal(signal.SIGINT, interrupted)
-          signal.signal(signal.SIGTERM, interrupted)
-          with open(log_path, "w+") as log:
-              process = subprocess.Popen(
-                  [os.path.join(prefix, "bin", "model-swap"), "up", "--fetch", "--listen", "127.0.0.1:8767"],
-                  stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-              )
-              try:
-                  deadline = time.monotonic() + 1200
-                  while True:
-                      if process.poll() is not None:
-                          raise RuntimeError(f"model-swap exited with {process.returncode}")
-                      try:
-                          with urllib.request.urlopen(url + "/running", timeout=2) as response:
-                              initial = json.load(response)
-                          break
-                      except urllib.error.URLError:
-                          if time.monotonic() >= deadline:
-                              raise TimeoutError("model-swap did not become ready")
-                          time.sleep(2)
-                  assert initial["running"] == [], initial
-                  for model in ("qwen2.5-0.5b", "gemma-2-2b"):
-                      body = json.dumps({"model": model, "messages": [{"role": "user", "content": "Say hello."}], "max_tokens": 32}).encode()
-                      request = urllib.request.Request(url + "/v1/chat/completions", data=body, headers={"Content-Type": "application/json"})
-                      with urllib.request.urlopen(request, timeout=300) as response:
-                          result = json.load(response)
-                      content = result["choices"][0]["message"]["content"]
-                      assert isinstance(content, str) and content.strip(), result
-                      with urllib.request.urlopen(url + "/running", timeout=10) as response:
-                          running = json.load(response)["running"]
-                      assert len(running) == 1 and running[0]["model"] == model and running[0]["state"] == "ready", running
-                      print(model, content, flush=True)
-              finally:
-                  try:
-                      os.killpg(process.pid, signal.SIGTERM)
-                  except ProcessLookupError:
-                      pass
-                  try:
-                      process.wait(timeout=15)
-                  except subprocess.TimeoutExpired:
-                      os.killpg(process.pid, signal.SIGKILL)
-                      process.wait(timeout=10)
-                  try:
-                      os.killpg(process.pid, signal.SIGKILL)
-                  except ProcessLookupError:
-                      pass
-                  log.flush()
-                  log.seek(0)
-                  print(log.read(), file=sys.stderr)
-          EOF
-
-      - name: Save weight cache
-        if: steps.weights.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ env.CONDA_MODEL_CACHE }}
-          key: ${{ steps.weights.outputs.cache-primary-key }}
-
   mlx-e2e:
     name: MLX inference (osx-arm64)
     permissions:
@@ -759,6 +636,9 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
       - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
         with:
           environments: package

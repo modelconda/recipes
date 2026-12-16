@@ -208,8 +208,8 @@ The id `engines` is reserved case-insensitively for descriptor content under
 `share/conda-model/engines/`; never use `engines` or any case variant as a `model_id`. This portable
 rule keeps model and descriptor directories distinct on case-insensitive filesystems. Validate
 pointers with the `conda-model-core` validator and the canonical repo-root
-[pointer JSON Schema](../schemas/conda-model.v2.schema.json). The
-{download}`draft pointer CEP <../spec/ceps/cep-XXXX-model-pointer-files.md>` records the portable contract and
+[pointer JSON Schema](https://github.com/modelconda/conda-model/blob/main/schemas/conda-model.v2.schema.json). The
+draft pointer CEP records the portable contract and
 the cross-field checks that JSON Schema cannot express.
 
 For a GGUF decision pointer, author `engine_args` with the shared helper rather than deriving a
@@ -284,7 +284,7 @@ and provide a `serve` object keyed by exact pointer task. An engine with no serv
 `"serve": {}`; this distinguishes a known engine without a serve path from an incomplete engine
 installation. Repository tests validate every checked-in descriptor with both the `conda-model-core` validator
 and the canonical repo-root
-[engine descriptor JSON Schema](../schemas/conda-model-engine.v1.schema.json). Do not add Python to a
+[engine descriptor JSON Schema](https://github.com/modelconda/conda-model/blob/main/schemas/conda-model-engine.v1.schema.json). Do not add Python to a
 `noarch: generic` engine's host requirements just to validate at build time.
 
 Each non-empty serve entry declares:
@@ -319,7 +319,7 @@ bind address. Without the decision run metadata conda-model refuses to serve and
 upgrade the engine.
 The compatibility check runs before advertising a serve capability or fetching weights. These are
 conda-model extension requirements, not mandatory fields in the proposed portable serve contract. See
-[core and engine version skew](how-it-works.md#core-and-engine-version-skew) before relying on
+[core and engine version skew](https://modelconda.org/conda-model/how-it-works/#core-and-engine-version-skew) before relying on
 mixed client and engine versions.
 
 The serve launcher composes the resolved binary, descriptor template, authentication, pointer
@@ -333,7 +333,7 @@ its pinned runtime cannot execute them. When conda-forge publishes a verified co
 restore those paths together with the decision model builds and parity checks in #59. Other engines
 use identical descriptors in both ecosystems. Use placeholders and prefix-local binary lookup rather
 than absolute paths, build-host details, or channel-specific commands. The
-{download}`draft engine-descriptor CEP <../spec/ceps/cep-XXXX-model-engine-descriptors.md>` specifies
+draft engine-descriptor CEP specifies
 lookup order, validation, and launch behavior.
 
 ### Interim and standard engines

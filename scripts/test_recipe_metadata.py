@@ -169,22 +169,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     weights = _render("qwen2.5-0.5b-weights", config, ecosystem)[0]
     app = _render("doc-summarizer", config, ecosystem)[0]
-    swap = _render("model-swap", config, ecosystem)
-    if swap:
-        assert ecosystem == "main", swap
-        assert len(swap) == 1, swap
-        assert swap[0].build == "py_5" and swap[0].build_number == 5
-        assert MatchSpec("llama-swap ==262") in [
-            MatchSpec(dep) for dep in swap[0].depends
-        ]
-        assert MatchSpec("conda-model-core >=0.2,<0.3") in [
-            MatchSpec(dep) for dep in swap[0].depends
-        ]
-        assert MatchSpec("__unix") in [MatchSpec(dep) for dep in swap[0].depends]
-    elif ecosystem == "main":
-        import sys
-
-        assert sys.platform == "win32", "model-swap missing from main"
     # Keep actual engine identities and model dependency edges. External engine
     # runtimes are outside these focused model-package solves.
     dependencies = {MatchSpec(dependency).name for dependency in qwen.depends}

@@ -1,0 +1,35 @@
+name: Sources
+description: Check out the repositories that the local-path recipes build from, and copy them into place.
+inputs:
+  token:
+    description: Token that can read the other modelconda repositories while they are private.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      with:
+        repository: modelconda/conda-model
+        path: .sources/conda-model
+        token: ${{ inputs.token }}
+        persist-credentials: false
+    - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      with:
+        repository: modelconda/conda-model-airllm
+        path: .sources/conda-model-airllm
+        token: ${{ inputs.token }}
+        persist-credentials: false
+    - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      with:
+        repository: modelconda/conda-model-diffusers
+        path: .sources/conda-model-diffusers
+        token: ${{ inputs.token }}
+        persist-credentials: false
+    - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      with:
+        repository: modelconda/examples
+        path: .sources/examples
+        token: ${{ inputs.token }}
+        persist-credentials: false
+    - shell: bash
+      run: python scripts/sources.py .sources

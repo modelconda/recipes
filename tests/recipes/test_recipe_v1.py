@@ -60,21 +60,6 @@ def _render(subdir: str, names: tuple[str, ...], tmp_path: Path, *variant: str) 
 
 @pytest.mark.parametrize("subdir", ["osx-arm64", "linux-64", "linux-aarch64", "win-64"])
 @pytest.mark.parametrize("ecosystem", ["main", "forge"])
-def test_model_swap_recipe_build_identity(subdir, ecosystem, tmp_path):
-    rows = _render(
-        subdir, ("model-swap",), tmp_path, "--variant", f"ecosystem={ecosystem}"
-    )
-    if ecosystem != "main" or subdir == "win-64":
-        assert rows == []
-    else:
-        assert len(rows) == 1
-        build = rows[0]["recipe"]["build"]
-        assert build["number"] == 5
-        assert build["string"] == "py_5"
-
-
-@pytest.mark.parametrize("subdir", ["osx-arm64", "linux-64", "linux-aarch64", "win-64"])
-@pytest.mark.parametrize("ecosystem", ["main", "forge"])
 def test_llamacpp_recipe_selects_ecosystem_capabilities(subdir, ecosystem, tmp_path):
     rows = _render(
         subdir,

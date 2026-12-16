@@ -6,7 +6,6 @@ import io
 import json
 import shutil
 import struct
-import sys
 import urllib.error
 from pathlib import Path
 
@@ -35,11 +34,7 @@ def author(monkeypatch):
         "decision_engine_args", ROOT / "scripts" / "decision_engine_args.py"
     )
     module = importlib.util.module_from_spec(spec)
-    original_path = sys.path[:]
-    try:
-        spec.loader.exec_module(module)
-    finally:
-        sys.path[:] = original_path
+    spec.loader.exec_module(module)
 
     def no_network(*args, **kwargs):
         pytest.fail("tests must not access the network")

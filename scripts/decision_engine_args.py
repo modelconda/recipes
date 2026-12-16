@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import http.client
-import importlib
 import io
 import json
 import re
@@ -13,15 +12,15 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "runtime"))
+from conda_model_core import llama_server
+from conda_model_core.ensure import validate_pointer
+from conda_model_core.exceptions import (
+    AppError,
+    DecisionEngineError,
+    PointerValidationError,
+)
 
-llama_server = importlib.import_module("conda_model_core.llama_server")
-validate_pointer = importlib.import_module("conda_model_core.ensure").validate_pointer
-exceptions = importlib.import_module("conda_model_core.exceptions")
-AppError = exceptions.AppError
-DecisionEngineError = exceptions.DecisionEngineError
-PointerValidationError = exceptions.PointerValidationError
+ROOT = Path(__file__).resolve().parent.parent
 
 INITIAL_HEADER_BYTES = 64 * 1024
 MAX_HEADER_BYTES = 1024 * 1024

@@ -43,11 +43,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "runtime"))
-
-from conda_model_core.ensure import validate_pointer  # noqa: E402
-from conda_model_core.exceptions import PointerValidationError  # noqa: E402
+from conda_model_core.ensure import validate_pointer
+from conda_model_core.exceptions import PointerValidationError
 
 HF = "https://huggingface.co"
 DEFAULT_EXCLUDE = (

@@ -115,7 +115,9 @@ PyTorch.
 `score`, `noul`) with calibrated probabilities in one forward pass; nothing is generated:
 
 The decision models run on `llama-server`'s `/v1/systemone`, which ships in `pkgs/main`
-`llama.cpp` 0.6.0 and conda-forge `llama.cpp` 13209, so they build on both channels. On a decision
+`llama.cpp` 0.6.0. They are main-channel only until conda-forge publishes a `llama.cpp` that loads
+next to Python ([conda-forge/llama.cpp-feedstock#166](https://github.com/conda-forge/llama.cpp-feedstock/pull/166)). The forge `llamacpp-engine` descriptor
+omits both decision run and serve paths until then. On a decision
 model, `decide` starts a temporary `llama-server` and `serve` runs one in the foreground. That
 endpoint takes llama-server's request shape, which is narrower than Laya's own app (see the README's
 "Decisions" section).

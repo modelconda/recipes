@@ -14,30 +14,47 @@ def recipe_solves() -> dict[str, Any]:
     return runpy.run_path(Path(__file__).parents[2] / "scripts" / "test_recipes.py")
 
 
-def test_installed_engine_descriptor_matches_recipe(
+@pytest.mark.parametrize("ecosystem", ["main", "forge"])
+def test_installed_engine_descriptor_matches_ecosystem(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     recipe_solves: dict[str, Any],
+    ecosystem: str,
 ) -> None:
     check = recipe_solves["_assert_engine_descriptors"]
+    monkeypatch.setitem(check.__globals__, "ECOSYSTEM", ecosystem)
     engine = "llamacpp-engine"
     relative = f"share/conda-model/engines/{engine}/conda-model-engine.json"
     installed = tmp_path / relative
     installed.parent.mkdir(parents=True)
-    source = Path(__file__).parents[2] / "recipes" / engine / "conda-model-engine.json"
+    filename = (
+        "conda-model-engine.json"
+        if ecosystem == "main"
+        else "conda-model-engine-forge.json"
+    )
+    source = Path(__file__).parents[2] / "recipes" / engine / filename
     installed.write_bytes(source.read_bytes())
     metadata = tmp_path / "conda-meta"
     metadata.mkdir()
-    (metadata / f"{engine}-0.3.0-h21.json").write_text(
+    (metadata / f"{engine}-0.3.0-h22.json").write_text(
         json.dumps({"name": engine, "files": [relative]}), encoding="utf-8"
     )
     check(tmp_path)
-    malformed = json.loads(source.read_text(encoding="utf-8"))
-    malformed["serve"].pop("decision")
-    installed.write_text(json.dumps(malformed), encoding="utf-8")
+    wrong_file = (
+        "conda-model-engine-forge.json"
+        if ecosystem == "main"
+        else "conda-model-engine.json"
+    )
+    installed.write_bytes(source.with_name(wrong_file).read_bytes())
     with pytest.raises(AssertionError):
         check(tmp_path)
-    forged_source = tmp_path / "recipes" / engine / "conda-model-engine.json"
+    malformed = json.loads(source.read_text(encoding="utf-8"))
+    if ecosystem == "forge":
+        malformed["run"]["decision"] = "systemone-server"
+    else:
+        malformed["serve"].pop("decision")
+    installed.write_text(json.dumps(malformed), encoding="utf-8")
+    forged_source = tmp_path / "recipes" / engine / filename
     forged_source.parent.mkdir(parents=True)
     forged_source.write_bytes(installed.read_bytes())
     monkeypatch.setitem(check.__globals__, "ROOT", tmp_path)
@@ -260,7 +277,7 @@ def _gguf_decision_link(
 ) -> list[dict]:
     records = {
         name: {"build": build, "base_url": channel.as_uri()},
-        "llamacpp-engine": {"build": "h21", "base_url": channel.as_uri()},
+        "llamacpp-engine": {"build": "h22", "base_url": channel.as_uri()},
         "conda-model-core": {"build": "py_19", "base_url": channel.as_uri()},
         "llama.cpp": {
             "build": "cpu_openblas_0",
@@ -395,9 +412,9 @@ def _whisper_run(
     whisper_link = _record("whisper.cpp", whisper["version"], whisper["build"], runtime)
     llama_stack = {
         "bge-small-en": _record(
-            "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1018", ours
+            "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1019", ours
         ),
-        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h21", ours),
+        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h22", ours),
         "llama.cpp": _record("llama.cpp", llama_version, "mps_h404e123_100", runtime),
     }
     if whisper["depends"][-1].startswith("libllama"):

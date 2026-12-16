@@ -14,10 +14,6 @@ and selected by MatchSpec (e.g. `qwen2.5-0.5b[build=gguf_q80_*]`). Each table ca
 The optional `qwen2.5-0.5b-weights` recipe packages the canonical GGUF only for the fully offline
 standalone POC. Normal channel builds and the catalog below are pointer-based.
 
-> The older hand-assembled channel from `scripts/build_channel.py` (format-in-name packages like
-> `qwen2.5-7b-gguf`) is legacy research material rather than a supported path. It is intentionally left
-> untouched. Names below are the **new bare-model shape**.
-
 The packages fall into four layers:
 
 - [**Engines**](#engines): pure-metadata packages that pull a real inference runtime.

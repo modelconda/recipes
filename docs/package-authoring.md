@@ -415,10 +415,3 @@ builds in the channel, and add no new models to it. Remove it only in a delibera
 
 The user-facing contract (task, CLI verbs, serve API, output shape) must not change at any step. If a
 swap would change it, the contract was tied to the engine and needs fixing first.
-
-## Legacy teaching channel
-
-`scripts/build_channel.py` remains for the wider historical model and solver demos. It hand-assembles
-artifacts and is not used by package tests, inference CI, or releases. New supported packages belong
-under `recipes/`; `scripts/build_recipes.py` discovers every recipe there. Both builders replace the ignored
-`./channel` directory. The legacy demo scripts detect when their larger catalog needs rebuilding.

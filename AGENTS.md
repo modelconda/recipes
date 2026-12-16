@@ -27,7 +27,7 @@ nothing else:
    third-party channel to satisfy a dependency.
 
 2. **Our custom channel**, built from the checked-in recipes under `recipes/`. Anything we author
-   ourselves — engine packages, model packages, consumer apps, the runtime, the plugin — lives
+   ourselves — engine packages, model packages, consumer apps, `conda-model-core`, the plugin — lives
    here. If a package isn't on the ecosystem's channel and we still want it, the answer is to
    **add a checked-in recipe**, not to pull it from another channel.
 
@@ -103,7 +103,7 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
 - **Model recipes** (variant-matrix recipes under `recipes/`): bump the `context.rebuild` value
   counter. The build number is `rebuild + format_tier(+1000) + quant_tier(+100)`, and the build
   string embeds it, so a bump shifts every variant (e.g. `gguf_q4km_<hash>_1111` → `_1112`).
-- **Engine / runtime / app recipes** (`llamacpp-engine`, `conda-model-core`, `mlx-engine`,
+- **Engine / core / app recipes** (`llamacpp-engine`, `conda-model-core`, `mlx-engine`,
   `vllm-engine`, `conda-model`, `conda-model-airllm`, `airllm-engine`, `conda-model-laya`,
   `laya-engine`, `conda-model-diffusers`, `diffusers-engine`, `doc-summarizer`, …): bump
   `build.number` **and** the `build.string` token that encodes it (`h4` → `h5`, `py_4` → `py_5`).
@@ -112,11 +112,11 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
 - **Propagate:** when you bump a package, update every recipe that pins that package's exact
   build (`conda-model-core 0.1.0 py_5`, `llamacpp-engine 0.3.0 h5`) and bump those recipes
   too. Wildcard pins (`qwen2.5-0.5b 1.0.0 gguf_q4km_*`) need no change. The AirLLM chain is
-  runtime → `conda-model-airllm` (pins `conda-model-core 0.1.0 py_N`) → `airllm-engine` (pins
+  `conda-model-core` → `conda-model-airllm` (pins `conda-model-core 0.1.0 py_N`) → `airllm-engine` (pins
   `conda-model-airllm 0.1.0 py_N`) → the AirLLM model builds (pin `airllm-engine 0.1.0 hN`). The Laya
-  chain is the same shape: runtime → `conda-model-laya` (pins `conda-model-core 0.1.0 py_N`) →
+  chain is the same shape: `conda-model-core` → `conda-model-laya` (pins `conda-model-core 0.1.0 py_N`) →
   `laya-engine` (pins `conda-model-laya 0.1.0 py_N`) → `laya-en-421m` (pins
-  `laya-engine 0.1.0 hN`). The diffusers chain is runtime → `conda-model-diffusers` (pins
+  `laya-engine 0.1.0 hN`). The diffusers chain is `conda-model-core` → `conda-model-diffusers` (pins
   `conda-model-core 0.1.0 py_N`) → `diffusers-engine` (pins `conda-model-diffusers 0.1.0 py_N`)
   → `z-image-turbo` (pins `diffusers-engine ==0.1.0` by version only, so the solver can pick the
   CUDA or CPU build; bump `rebuild` when the engine changes anyway).
@@ -165,9 +165,9 @@ on the standard engine and deprecate the interim one. The full lifecycle is in
   `decision-engine`. The task is a pointer field plus a CLI/serve contract we own, and it must not
   change when the engine does. Mark an interim engine as *interim* in its `about.summary` and in
   [docs/packages.md](docs/packages.md), and name the standard engine it is expected to move to.
-- **Keep the code out of the runtime.** Follow the AirLLM layout: the library recipe → a
+- **Keep the code out of `conda-model-core`.** Follow the AirLLM layout: the library recipe → a
   `conda-model-<runtime>` adapter → a `<runtime>-engine` dependency bundle. The public surface is
-  `conda model run`/`decide`/`serve MODEL` and `cm`; the runtime reads the installed pointer and
+  `conda model run`/`decide`/`serve MODEL` and `cm`. `conda-model-core` reads the installed pointer and
   uses the target environment's Python in isolated mode to run the adapter module. Adding or
   retiring an interim engine should not grow `conda-model-core`. A standard runtime that is a
   Python library with no CLI uses the same adapter layout without the library recipe:

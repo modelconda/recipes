@@ -1599,7 +1599,7 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = _normalized_record(json.loads(records[0].read_text(encoding="utf-8")))
-        expected_gguf_number = 1127
+        expected_gguf_number = 1128
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
@@ -1628,9 +1628,11 @@ def main(argv: list[str] | None = None) -> int:
         for package, expected_build_number in (
             ("conda-model-core", 19),
             ("conda-model", 24),
-            ("llamacpp-engine", 20),
+            ("llamacpp-engine", 21),
         ):
-            package_records = list((prefix / "conda-meta").glob(f"{package}-*.json"))
+            package_records = list(
+                (prefix / "conda-meta").glob(f"{package}-[0-9]*.json")
+            )
             assert len(package_records) == 1, package_records
             package_record = _normalized_record(
                 json.loads(package_records[0].read_text(encoding="utf-8"))

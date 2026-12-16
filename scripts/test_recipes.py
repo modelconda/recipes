@@ -9,9 +9,6 @@ Solver differences the tests account for:
   and omits `constrains` from its conflict hints. Bare-install defaults
   therefore solve against full repodata (FULL_REPODATA) to neutralize the
   feature preference, and `_solve_fails` reasons are matched per-solver.
-  Full repodata cannot neutralize a feature the default build itself needs: on
-  osx-arm64 laya_f16's pytorch pulls `blas * openblas` (tracked `nomkl`), so a
-  bare classic `laya-en-421m` there may resolve a featureless GGUF build.
 """
 
 from __future__ import annotations
@@ -33,7 +30,7 @@ CHANNELS = {
     "main": "https://repo.anaconda.com/pkgs/main",
     "forge": "https://conda.anaconda.org/conda-forge",
 }
-LLAMA_CPP_VERSIONS = {"main": "0.6.0", "forge": "10751"}
+LLAMA_CPP_VERSIONS = {"main": "0.6.0", "forge": "13209"}
 ONNX_CUDA_PINS = {
     "main": "onnxruntime >=1.22.2,<2 *_cuda",
     "forge": "onnxruntime >=1.22.2,<2 *_cuda*",
@@ -99,7 +96,7 @@ def _assert_format_variants(channel: Path) -> None:
     # Canonical quant names retain underscores only inside their pointers.
     assert not any("q4_k_m" in b or "q8_0" in b for b in by_build), builds
     for b in (*gguf_q4km, *gguf_q80):
-        assert "llamacpp-engine 0.3.0 h20" in b["depends"], b
+        assert "llamacpp-engine 0.3.0 h21" in b["depends"], b
     assert gguf_q4km[0]["build_number"] == gguf_q80[0]["build_number"] + 100, builds
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
@@ -474,7 +471,6 @@ def _assert_model_format_enum(channel: Path) -> None:
         "onnx_1",
         "ggml_1",
         "safetensors_1",
-        "laya_1",
         "diffusers_1",
     }, builds
 
@@ -514,7 +510,7 @@ def _assert_roster_repodata(channel: Path) -> None:
     }
     for name, (floor, q2_prefix) in expanded.items():
         default = _model_build(channel, name, "gguf_q4km_")
-        assert "llamacpp-engine 0.3.0 h20" in default["depends"], (name, default)
+        assert "llamacpp-engine 0.3.0 h21" in default["depends"], (name, default)
         assert default["build_number"] >= 1000, (
             name,
             default,
@@ -526,7 +522,7 @@ def _assert_roster_repodata(channel: Path) -> None:
         )
         # Second gguf quant present (also llama.cpp), sitting below the default-quant tier.
         q2 = _model_build(channel, name, q2_prefix)
-        assert "llamacpp-engine 0.3.0 h20" in q2["depends"], (name, q2)
+        assert "llamacpp-engine 0.3.0 h21" in q2["depends"], (name, q2)
         assert q2["build_number"] < default["build_number"], (name, q2, default)
         # mlx variant is osx-arm64 only (mlx-lm ships nowhere else).
         if subdir == "osx-arm64":
@@ -555,7 +551,7 @@ def _assert_roster_repodata(channel: Path) -> None:
         assert builds and all(b.startswith(prefix) for b in builds), (name, builds)
 
     bge = _model_build(channel, "bge-small-en", "gguf_q4km_")
-    assert "llamacpp-engine 0.3.0 h20" in bge["depends"], bge
+    assert "llamacpp-engine 0.3.0 h21" in bge["depends"], bge
     _only_prefix("bge-small-en", "gguf_")  # embedding: gguf only, no mlx/gptq
     vl = _model_build(channel, "qwen2-vl-2b", "gguf_q4km_")
     assert "__gpu_mem >=4" in vl.get("constrains", []), vl
@@ -585,7 +581,7 @@ def _assert_roster_repodata(channel: Path) -> None:
 def _assert_qwen7b_collapse(channel: Path) -> None:
     """GGUF remains the default, with a CUDA-dependent GPTQ build on linux-64."""
     gguf = _model_build(channel, "qwen2.5-7b", "gguf_q4km_")
-    assert "llamacpp-engine 0.3.0 h20" in gguf["depends"], gguf["depends"]
+    assert "llamacpp-engine 0.3.0 h21" in gguf["depends"], gguf["depends"]
     assert gguf["build_number"] >= 1000, gguf
     assert "__gpu_mem >=8" in gguf.get("constrains", []), gguf
     assert "model-format 1.0 gguf_*" in gguf.get("constrains", []), gguf
@@ -758,95 +754,25 @@ def _assert_airllm_thesis(
 
 
 LAYA_MODEL = "laya-en-421m"
-LAYA_BUILD_PREFIX = "laya_f16_891102d_"
-# Every laya-en-421m build per ecosystem. The GGUF builds are ecosystem-only (main): conda-forge's
-# llama.cpp predates decision support (AGENTS.md, "Ecosystem-only builds").
-LAYA_BUILDS = {
-    "main": {
-        "laya_f16_891102d_1114": "laya-engine 0.1.0 h13",
-        "gguf_q80_c06528c_114": "llamacpp-engine 0.3.0 h20",
-        "gguf_bf16_edeea94_14": "llamacpp-engine 0.3.0 h20",
-    },
-    "forge": {"laya_f16_891102d_1114": "laya-engine 0.1.0 h13"},
-}
-# The build a bare `conda install laya-en-421m` resolves, per ecosystem: the interim build on both.
-# The GGUF builds passed parity but stay explicit-only until llama-server accepts Laya's request
-# shape.
-LAYA_DEFAULT_PREFIX = {"main": LAYA_BUILD_PREFIX, "forge": LAYA_BUILD_PREFIX}
-# Native GGUF decision models (llama.cpp only, main only): model -> (default build, second build,
+# GGUF decision models on llama.cpp, both ecosystems: model -> (default build, second build,
 # VRAM floor).
 DECISION_GGUF_MODELS = {
-    "julia-1": ("gguf_q80_1ea6a7e_1109", "gguf_bf16_229d167_1009", None),
-    "kev-0.8b": ("gguf_q80_27278f3_1109", "gguf_bf16_5bb957b_1009", None),
-    "kev-4b": ("gguf_q4km_33ae6b1_1109", "gguf_q80_7c2ebed_1009", 4),
-    "lev": ("gguf_q4km_3f61b27_1109", "gguf_q80_c6b7083_1009", 4),
+    LAYA_MODEL: ("gguf_q80_c06528c_1115", "gguf_bf16_edeea94_1015", None),
+    "julia-1": ("gguf_q80_1ea6a7e_1110", "gguf_bf16_229d167_1010", None),
+    "kev-0.8b": ("gguf_q80_27278f3_1110", "gguf_bf16_5bb957b_1010", None),
+    "kev-4b": ("gguf_q4km_33ae6b1_1110", "gguf_q80_7c2ebed_1010", 4),
+    "lev": ("gguf_q4km_3f61b27_1110", "gguf_q80_c6b7083_1010", 4),
 }
-# Laya's runtime dependencies, resolved from the channel's own ecosystem in the model's solve.
-LAYA_RUNTIME = (
-    "pytorch",
-    "transformers",
-    "safetensors",
-    "huggingface_hub",
-    "fastapi",
-    "uvicorn",
-)
-
-
-def _assert_laya_repodata(channel: Path) -> None:
-    """The interim Laya stack (noarch library, adapter and engine) and every laya-en-421m build.
-
-    Each build pins its engine's exact build and declares no VRAM floor. The default (+1000) is
-    the interim laya build on both ecosystems; the main channel's GGUF builds are explicit-only
-    (LAYA_BUILDS)."""
-    library = _subdir_records(channel, "noarch", "laya")
-    assert [r["version"] for r in library] == ["0.3.23"], library
-    for dependency in ("pytorch >=2.0", "transformers >=4.48", "fastapi >=0.110"):
-        assert dependency in library[0]["depends"], library[0]
-    adapters = _subdir_records(channel, "noarch", "conda-model-laya")
-    assert len(adapters) == 1, adapters
-    adapter = adapters[0]
-    assert adapter["build"] == "py_11" and adapter["build_number"] == 11, adapter
-    for dependency in ("laya 0.3.23", "conda-model-core >=0.2,<0.3"):
-        assert any(d.startswith(dependency) for d in adapter["depends"]), adapter
-    engines = _subdir_records(channel, "noarch", "laya-engine")
-    assert len(engines) == 1, engines
-    engine = engines[0]
-    assert engine["build"] == "h13" and engine["build_number"] == 13, engine
-    assert "conda-model-laya 0.1.0 py_11" in engine["depends"], engine
-    assert not any(d.startswith("__cuda") for d in engine["depends"]), engine
-
-    records = {
-        record["build"]: record
-        for record in _subdir_records(channel, _host_subdir(), LAYA_MODEL)
-    }
-    expected = LAYA_BUILDS[ECOSYSTEM]
-    assert set(records) == set(expected), (sorted(records), sorted(expected))
-    for build, engine in expected.items():
-        model = records[build]
-        assert build.endswith(f"_{model['build_number']}"), model
-        assert engine in model["depends"], model
-        fmt = build.split("_", 1)[0]
-        assert f"model-format 1.0 {fmt}_*" in model.get("constrains", []), model
-        # Laya runs on CPU and the GGUF builds are under 1 GB: no VRAM floor.
-        assert not any(
-            c.startswith("__gpu_mem") for c in model.get("constrains", [])
-        ), model
-    default = max(records.values(), key=lambda record: record["build_number"])
-    assert default["build"].startswith(LAYA_DEFAULT_PREFIX[ECOSYSTEM]), default
 
 
 def _assert_decision_gguf_repodata(channel: Path) -> None:
-    """The native GGUF decision models: two quants each, pinned to llamacpp-engine h18, on main
-    only. On conda-forge they are skipped (no llama.cpp there serves /v1/systemone)."""
+    """The GGUF decision models: two quants each, pinned to llamacpp-engine h21."""
     subdir = _host_subdir()
     for model, (default, second, floor) in DECISION_GGUF_MODELS.items():
         records = {r["build"]: r for r in _subdir_records(channel, subdir, model)}
-        if ECOSYSTEM == "forge":
-            assert not records, (model, sorted(records))
-            continue
         assert set(records) == {default, second}, (model, sorted(records))
         for build, record in records.items():
-            assert "llamacpp-engine 0.3.0 h20" in record["depends"], record
+            assert "llamacpp-engine 0.3.0 h21" in record["depends"], record
             assert "model-format 1.0 gguf_*" in record.get("constrains", []), record
             floors = [
                 c for c in record.get("constrains", []) if c.startswith("__gpu_mem")
@@ -859,76 +785,22 @@ def _assert_decision_gguf_repodata(channel: Path) -> None:
 def _assert_decision_gguf_solves(
     conda: str, channel: Path, *, python: str, solver: str
 ) -> None:
-    """On main, every GGUF decision build resolves llamacpp-engine h18 -> llama.cpp 0.6.0 from the
-    runtime channel and nothing from the Laya stack; on conda-forge none of them resolve. A bare
-    `laya-en-421m` resolves this ecosystem's default build."""
-    bare = _dry_run_link_records(
-        conda, channel, LAYA_MODEL, python=python, solver=solver, env=FULL_REPODATA
-    )[LAYA_MODEL]
-    bare_build = bare.get("build_string") or bare["build"]
-    if solver == "classic" and _host_subdir() == "osx-arm64":
-        # Classic minimizes tracked features before maximizing build numbers. On osx-arm64 every
-        # pkgs/main `blas` build tracks a feature (`openblas` -> `nomkl`; there is no featureless
-        # `mkl` build), and laya_f16's pytorch -> numpy chain needs one, so classic trades the
-        # +1000 tier for a featureless GGUF build. Full repodata does not help here.
-        assert bare_build in LAYA_BUILDS[ECOSYSTEM], bare
-    else:
-        assert bare_build.startswith(LAYA_DEFAULT_PREFIX[ECOSYSTEM]), bare
-    specs = [*DECISION_GGUF_MODELS, f"{LAYA_MODEL}[build=gguf_*]"]
-    for spec in specs:
-        name = spec.split("[", 1)[0]
-        if ECOSYSTEM == "forge":
-            assert _solve_fails(
-                conda, channel, spec, reason=name, python=python, solver=solver
-            ), spec
-            continue
+    """Every GGUF decision model resolves llamacpp-engine h21 and llama.cpp from the runtime
+    channel, with no PyTorch."""
+    for name in DECISION_GGUF_MODELS:
+        spec = name
         plan = _dry_run_link_records(
             conda, channel, spec, python=python, solver=solver, env=FULL_REPODATA
         )
         build = plan[name].get("build_string") or plan[name]["build"]
-        expected = (
-            DECISION_GGUF_MODELS[name][0]
-            if name in DECISION_GGUF_MODELS
-            else "gguf_q80_"
-        )
-        assert build.startswith(expected), (spec, plan[name])
+        assert build == DECISION_GGUF_MODELS[name][0], (spec, plan[name])
         engine = plan["llamacpp-engine"]
-        assert (engine.get("build_string") or engine["build"]) == "h20", engine
+        assert (engine.get("build_string") or engine["build"]) == "h21", engine
         assert engine["base_url"] == channel.as_uri(), engine
         llama = plan["llama.cpp"]
         assert llama["version"] == LLAMA_CPP_VERSIONS[ECOSYSTEM], llama
         assert llama["base_url"] == RUNTIME_CHANNEL, llama
-        for absent in ("laya-engine", "laya", "pytorch"):
-            assert absent not in plan, (spec, absent)
-
-
-def _assert_laya_solves(conda: str, channel: Path, *, python: str, solver: str) -> None:
-    """A bare install resolves the whole Laya stack, with the runtimes from this ecosystem only;
-    the AirLLM selector (`--engine airllm` -> safetensors) never matches a decision model."""
-    plan = _dry_run_link_records(
-        conda,
-        channel,
-        f"{LAYA_MODEL}[build=laya_*]",
-        python=python,
-        solver=solver,
-        env=FULL_REPODATA,
-    )
-    build = plan[LAYA_MODEL].get("build_string") or plan[LAYA_MODEL]["build"]
-    assert build.startswith(LAYA_BUILD_PREFIX), plan[LAYA_MODEL]
-    for name in ("laya-engine", "conda-model-laya", "laya", "conda-model-core"):
-        assert plan[name]["base_url"] == channel.as_uri(), plan[name]
-    for name in LAYA_RUNTIME:
-        assert plan[name]["base_url"] == RUNTIME_CHANNEL, (name, plan[name])
-    for absent in ("llamacpp-engine", "airllm-engine", "airllm"):
-        assert absent not in plan, (absent, sorted(plan))
-    assert _solve_fails(
-        conda,
-        channel,
-        f"{LAYA_MODEL}[build=safetensors_*]",
-        reason=LAYA_MODEL,
-        python=python,
-        solver=solver,
-    )
+        assert "pytorch" not in plan, spec
 
 
 DIFFUSERS_MODEL = "z-image-turbo"
@@ -1041,7 +913,7 @@ def _assert_diffusers_solves(
             assert plan[name]["base_url"] == channel.as_uri(), plan[name]
         for name in DIFFUSERS_RUNTIME:
             assert plan[name]["base_url"] == RUNTIME_CHANNEL, (name, plan[name])
-        for absent in ("llamacpp-engine", "airllm-engine", "laya-engine"):
+        for absent in ("llamacpp-engine", "airllm-engine"):
             assert absent not in plan, (absent, sorted(plan))
         return plan
 
@@ -1603,20 +1475,14 @@ def _assert_engine_descriptors(prefix: Path) -> None:
         relative = f"share/conda-model/engines/{engine}/conda-model-engine.json"
         assert relative in {name.replace("\\", "/") for name in record["files"]}, record
         installed = prefix / relative
-        descriptor_file = (
-            "conda-model-engine-forge.json"
-            if engine == "llamacpp-engine" and ECOSYSTEM == "forge"
-            else "conda-model-engine.json"
-        )
-        source = ROOT / "recipes" / engine / descriptor_file
+        source = ROOT / "recipes" / engine / "conda-model-engine.json"
         assert installed.read_bytes() == source.read_bytes(), (engine, installed)
         descriptor = json.loads(installed.read_text(encoding="utf-8"))
         assert descriptor["schema_version"] == 1, descriptor
         assert descriptor["engine"] == engine, descriptor
         if engine == "llamacpp-engine":
-            expected = ECOSYSTEM == "main"
-            assert (descriptor["run"].get("decision") == "systemone-server") is expected
-            assert ("decision" in descriptor["serve"]) is expected
+            assert descriptor["run"].get("decision") == "systemone-server", descriptor
+            assert "decision" in descriptor["serve"], descriptor
 
 
 def _python_in_prefix(prefix: Path, *args: str) -> None:
@@ -1670,7 +1536,6 @@ def main(argv: list[str] | None = None) -> int:
     _assert_roster_repodata(channel)
     _assert_qwen7b_collapse(channel)
     _assert_airllm_repodata(channel)
-    _assert_laya_repodata(channel)
     _assert_decision_gguf_repodata(channel)
     _assert_diffusers_repodata(channel)
     swap_records = _subdir_records(channel, "noarch", "model-swap")
@@ -1685,8 +1550,6 @@ def main(argv: list[str] | None = None) -> int:
         _assert_roster_solves(conda, channel, **solving)
     with _phase("airllm solves"):
         _assert_airllm_solves(conda, channel, **solving)
-    with _phase("laya solves"):
-        _assert_laya_solves(conda, channel, **solving)
     with _phase("decision gguf solves"):
         _assert_decision_gguf_solves(conda, channel, **solving)
     with _phase("diffusers solves"):
@@ -1740,7 +1603,7 @@ def main(argv: list[str] | None = None) -> int:
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
-        assert "llamacpp-engine 0.3.0 h20" in record["depends"]
+        assert "llamacpp-engine 0.3.0 h21" in record["depends"]
         files = record["files"]
         pointers = [path for path in files if path.endswith("/conda-model.json")]
         assert pointers == ["share/conda-model/qwen2.5-0.5b/conda-model.json"]

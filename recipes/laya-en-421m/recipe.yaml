@@ -2,16 +2,12 @@ schema_version: 1
 context:
   name: laya-en-421m
   version: 1.0.0
-  # The interim laya build keeps conda-model.json; the llama.cpp GGUF builds use
-  # conda-model-gguf-<quant>.json.
-  pointer_file: ${{ "conda-model.json" if format == "laya" else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
+  pointer_file: conda-model-${{ format }}-${{ quant }}.json
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 14
-  # The interim laya build is the default (+1000) on both channels. The GGUF builds (main channel
-  # only) matched it on probes.json (scripts/parity.py) but stay explicit-only until llama-server
-  # accepts every request Laya's app accepts. +100 marks each format's preferred quant.
-  build_number: ${{ rebuild + (1000 if format == "laya" else 0) + (100 if quant in ("f16", "q8_0") else 0) }}
+  rebuild: 15
+  # +100 marks the preferred quant.
+  build_number: ${{ rebuild + 1000 + (100 if quant == "q8_0" else 0) }}
 package:
   name: ${{ name }}
   version: ${{ version }}
@@ -21,9 +17,6 @@ source:
 build:
   number: ${{ build_number }}
   string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
-  # Ecosystem-only builds (AGENTS.md): conda-forge's llama.cpp predates decision support.
-  # `ecosystem` is tested last, so the laya build's rendered variant is the same on both channels.
-  skip: format == "gguf" and ecosystem == "forge"
   script:
   - if: unix
     then:
@@ -41,10 +34,7 @@ requirements:
   - python >=3.10
   - conda-model-core >=0.2,<0.3
   run:
-  - if: format == "laya"
-    then: laya-engine ==0.1.0 h13
-  - if: format == "gguf"
-    then: llamacpp-engine ==0.3.0 h20
+  - llamacpp-engine ==0.3.0 h21
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   ignore_run_exports:
@@ -62,7 +52,7 @@ tests:
     run:
     - conda-model-core >=0.2,<0.3
 about:
-  homepage: ${{ "https://huggingface.co/convaiinnovations/laya" if format == "laya" else "https://huggingface.co/ggml-org/Laya-GGUF" }}
-  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer for ${{ load_from_file(pointer_file)["engine"] }}${{ " (interim)" if format == "laya" else "" }}
+  homepage: https://huggingface.co/ggml-org/Laya-GGUF
+  summary: Thin ${{ load_from_file(pointer_file)["model_id"] }} ${{ load_from_file(pointer_file)["quant"] | upper }} pointer for ${{ load_from_file(pointer_file)["engine"] }}
   license: ${{ load_from_file(pointer_file)["license"] }}
   license_file: LICENSE

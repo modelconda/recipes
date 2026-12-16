@@ -19,5 +19,5 @@ def test_builder_workflows_use_isolated_pinned_tool():
         workflow.count(
             "run-install: false\n          cache: false\n          locked: false"
         )
-        == 6
+        == 5
     )

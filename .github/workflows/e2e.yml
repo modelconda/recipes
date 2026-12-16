@@ -301,169 +301,25 @@ jobs:
             echo "FAIL: derived layer shards survived removal: ${left[*]}" >&2; exit 1
           fi
 
-  laya-cpu:
-    # The interim Laya decision engine on a GPU-less linux-64 runner: install laya-en-421m's laya
-    # build (explicitly: the main channel defaults to GGUF), fetch its 843 MB checkpoint, answer the
-    # golden probe through `cm decide` and through `cm serve`'s /v1/systemone, then remove it and
-    # check that nothing is left behind.
-    name: laya-cpu (linux-64)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      CONDA_MODEL_NO_VRAM_GATE: "1"
-      CONDA_MODEL_PREFETCH: "0"
-      # Deliberately NO CONDA_MODEL_CACHE: GC never sweeps an explicit override, and this job asserts
-      # the weights are reclaimed. The default cache is <conda-root>/conda-model-cache.
-      GOLDEN_STATE: "Customer: I was charged twice for my order and nobody answers the phone."
-      # Preflight (CPU, laya 0.3.23, transformers 5.17): billing at p=0.981.
-      GOLDEN_MIN_P: "0.90"
-      PORT: "8765"
-    defaults:
-      run:
-        shell: bash -el {0}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@v3
-        with:
-          auto-update-conda: true
-          python-version: "3.13"
-          activate-environment: base
-
-      - name: Accept Anaconda channel Terms of Service
-        run: |
-          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
-          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
-
-      - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
-        with:
-          run-install: false
-          cache: false
-          locked: false
-          global-environments: |
-            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
-      - name: Build the Laya recipe-v1 channel
-        run: |
-          python scripts/build_recipes.py
-
-      - name: Install the plugin into base
-        run: |
-          conda install -n base -c ./channel -c defaults --override-channels -y conda-model
-          conda model --help
-          echo "MODEL_CACHE=$(conda info --base)/conda-model-cache" >> "$GITHUB_ENV"
-
-      - name: Install the interim laya build of laya-en-421m explicitly
-        run: |
-          # Explicit selection keeps this job on the interim build even if the default moves to
-          # GGUF. A bare install resolves the same build today (the decision-gguf job checks it).
-          conda create -n decide -y python=3.13
-          conda install -n decide -c ./channel -c defaults --override-channels -y \
-            "laya-en-421m[build=laya_*]"
-          conda list -n decide laya-en-421m | grep -q laya_f16_
-          conda list -n decide laya-engine | grep -q laya-engine
-          if conda list -n decide | grep -qE '^(llamacpp-engine|airllm-engine) '; then
-            echo "FAIL: a decision model pulled another engine" >&2; exit 1
-          fi
-
-      - name: Restore weight cache
-        id: weights
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.MODEL_CACHE }}
-          key: weights-laya-en-421m-${{ runner.os }}-${{ hashFiles('recipes/laya-en-421m/conda-model.json') }}
-
-      - name: Fetch + verify weights (fail loudly)
-        run: conda run --no-capture-output -n decide cm fetch laya-en-421m
-
-      - name: Save weight cache
-        # Saved right after the fetch: the job ends by removing the model, which GCs the blobs.
-        if: steps.weights.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ env.MODEL_CACHE }}
-          key: ${{ steps.weights.outputs.cache-primary-key }}
-
-      - name: cm decide answers the golden probe
-        timeout-minutes: 15
-        run: |
-          conda run --no-capture-output -n decide cm decide laya-en-421m "$GOLDEN_STATE" \
-            --choice department=billing,technical,shipping
-          conda run -n decide cm decide laya-en-421m "$GOLDEN_STATE" \
-            --choice department=billing,technical,shipping --json > "$RUNNER_TEMP/decide.json"
-          python - "$RUNNER_TEMP/decide.json" <<'EOF'
-          import json, os, sys
-          answer = json.load(open(sys.argv[1]))["answers"]["department"]
-          print(answer)
-          assert answer["choice"] == "billing", answer
-          assert answer["probabilities"]["billing"] >= float(os.environ["GOLDEN_MIN_P"]), answer
-          EOF
-
-      - name: cm serve answers the same probe over /v1/systemone
-        timeout-minutes: 15
-        run: |
-          # setsid: one process group for cm and the adapter it hands off to, so the kill below
-          # reaches the uvicorn server too (a TERM to `cm` alone would orphan it).
-          setsid conda run --no-capture-output -n decide cm serve laya-en-421m --port "$PORT" \
-            > "$RUNNER_TEMP/serve.log" 2>&1 &
-          server=$!
-          for _ in $(seq 1 180); do
-            curl -sf "http://127.0.0.1:$PORT/health" >/dev/null && break
-            kill -0 "$server" 2>/dev/null || { cat "$RUNNER_TEMP/serve.log"; exit 1; }
-            sleep 1
-          done
-          curl -sf "http://127.0.0.1:$PORT/health"
-          body=$(python -c 'import json, os; print(json.dumps({"state": os.environ["GOLDEN_STATE"], "questions": {"department": {"type": "choice", "instructions": "department", "criteria": ["billing", "technical", "shipping"]}}}))')
-          curl -sf -X POST -H 'Content-Type: application/json' -d "$body" \
-            "http://127.0.0.1:$PORT/v1/systemone" > "$RUNNER_TEMP/serve.json"
-          # A well-formed request naming another Laya checkpoint must be refused by the pin, not by
-          # body parsing: send real JSON and check the refusal's own message, not just the 422.
-          status=$(curl -s -o "$RUNNER_TEMP/refused.json" -w '%{http_code}' -X POST \
-            -H 'Content-Type: application/json' \
-            -d '{"model": "multilingual", "state": "x", "questions": {"q": {"type": "noul", "instructions": "x"}}}' \
-            "http://127.0.0.1:$PORT/v1/systemone")
-          # The adapter turns SIGTERM into a clean exit that removes its temp checkpoint tree.
-          kill -TERM -- "-$server"
-          wait "$server" || true
-          cat "$RUNNER_TEMP/serve.log"
-          [ "$status" = 422 ] || { echo "FAIL: another checkpoint was not refused ($status)" >&2; exit 1; }
-          grep -q "is not available: this server runs only the English Laya checkpoint" \
-            "$RUNNER_TEMP/refused.json" || {
-            echo "FAIL: the 422 was not the pinned-checkpoint refusal:" >&2
-            cat "$RUNNER_TEMP/refused.json" >&2; exit 1; }
-          python - "$RUNNER_TEMP/serve.json" <<'EOF'
-          import json, os, sys
-          response = json.load(open(sys.argv[1]))
-          answer = response["answers"]["department"]
-          print(answer, response.get("routing"))
-          assert answer["choice"] == "billing", answer
-          assert answer["probabilities"]["billing"] >= float(os.environ["GOLDEN_MIN_P"]), answer
-          assert response["routing"]["model"] == "english", response["routing"]
-          EOF
-
-      - name: Removing the model leaves no temp trees and no orphaned weights
-        run: |
-          conda remove -n decide -y laya-en-421m
-          conda run -n base cm gc "$(conda info --base)/envs/decide"
-          shopt -s nullglob
-          trees=("${TMPDIR:-/tmp}"/conda-model-laya-*)
-          if [ "${#trees[@]}" -ne 0 ]; then
-            echo "FAIL: temp checkpoint trees survived: ${trees[*]}" >&2; exit 1
-          fi
-          blobs=("$MODEL_CACHE"/891102d372688fc2a094dac56a384bc537b87c63f21f9f3dac0be2b7cbc8d86c*)
-          if [ "${#blobs[@]}" -ne 0 ]; then
-            echo "FAIL: the checkpoint survived GC: ${blobs[*]}" >&2; exit 1
-          fi
-
   decision-gguf:
-    # Decision models on llama.cpp 0.6.0 (main channel only: conda-forge's llama.cpp predates
-    # /v1/systemone). Parity of laya-en-421m's GGUF builds against its interim laya build, live
-    # `cm decide` golden checks through a temporary llama-server, one `cm serve` round trip, and
-    # no llama-server left running afterwards.
-    name: decision-gguf (linux-64, main channel)
+    # Decision models on llama.cpp, against each ecosystem: parity of laya-en-421m's Q8_0 build
+    # against its BF16 build, live `cm decide` golden checks through a temporary llama-server, one
+    # `cm serve` round trip, and no llama-server left running afterwards.
+    name: decision-gguf (linux-64 / ${{ matrix.ecosystem }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ecosystem: main
+            channel: ./channel
+            runtime: defaults
+            llama: 0.6.0
+          - ecosystem: forge
+            channel: ./channel-forge
+            runtime: conda-forge
+            llama: "13209"
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
       CONDA_MODEL_PREFETCH: "0"
@@ -472,10 +328,6 @@ jobs:
       # Preflight (llama.cpp 0.6.0): Laya Q8_0 billing p=0.982, BF16 0.981, Julia-1 Q8_0 0.972.
       GOLDEN_MIN_P: "0.90"
       PORT: "8766"
-      # What a bare `conda install laya-en-421m` resolves on the main channel: the interim laya
-      # build, as on conda-forge (scripts/test_recipes.py checks both). The GGUF builds passed
-      # parity but stay explicit-only until llama-server accepts Laya's request shape.
-      LAYA_MAIN_DEFAULT: laya_f16_
     defaults:
       run:
         shell: bash -el {0}
@@ -502,47 +354,46 @@ jobs:
           locked: false
           global-environments: |
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
-      - name: Build the main recipe-v1 channel
+      - name: Build the ${{ matrix.ecosystem }} recipe-v1 channel
         run: |
           conda install -n base --yes --override-channels -c defaults "conda-package-handling"
-          python scripts/build_recipes.py
+          python scripts/build_recipes.py --ecosystem "${{ matrix.ecosystem }}"
 
       - name: Install the plugin into base
         run: |
-          conda install -n base -c ./channel -c defaults --override-channels -y conda-model
+          conda install -n base -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" --override-channels -y conda-model
           conda model --help
 
       - name: Install every decision build into its own env
         run: |
           install() {
             conda create -n "$1" -y python=3.13
-            conda install -n "$1" -c ./channel -c defaults --override-channels -y "$2"
+            conda install -n "$1" -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" --override-channels -y "$2"
           }
-          install laya "laya-en-421m[build=laya_*]"
           install q80 "laya-en-421m[build=gguf_q80_*]"
           install bf16 "laya-en-421m[build=gguf_bf16_*]"
           install julia julia-1
           install kev kev-0.8b
-          conda list -n q80 llama.cpp | grep -qE '^llama\.cpp +0\.6\.0 '
+          conda list -n q80 llama.cpp | grep -qE "^llama\.cpp +${{ matrix.llama }} "
           # CPU runner: the solver must pick a CPU llama.cpp build, not a CUDA one.
           if conda list -n q80 llama.cpp | grep -q cuda; then
             echo "FAIL: a CUDA llama.cpp build was selected on a GPU-less runner" >&2; exit 1
           fi
-          if conda list -n q80 | grep -qE '^(laya-engine|pytorch) '; then
-            echo "FAIL: a GGUF decision build pulled the Laya stack" >&2; exit 1
+          if conda list -n q80 | grep -qE '^pytorch '; then
+            echo "FAIL: a GGUF decision build pulled PyTorch" >&2; exit 1
           fi
 
-      - name: A bare install resolves the main channel's default build
+      - name: A bare install resolves the Q8_0 default
         run: |
-          conda create -n bare --dry-run --json -c ./channel -c defaults --override-channels \
+          conda create -n bare --dry-run --json -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" --override-channels \
             python=3.13 laya-en-421m > "$RUNNER_TEMP/bare.json"
           python - "$RUNNER_TEMP/bare.json" <<'EOF'
-          import json, os, sys
+          import json, sys
           link = {r["name"]: r for r in json.load(open(sys.argv[1]))["actions"]["LINK"]}
           record = link["laya-en-421m"]
           build = record.get("build_string") or record["build"]
           print(build)
-          assert build.startswith(os.environ["LAYA_MAIN_DEFAULT"]), build
+          assert build.startswith("gguf_q80_"), build
           EOF
 
       - name: Restore weight cache
@@ -550,7 +401,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CONDA_MODEL_CACHE }}
-          key: weights-decision-gguf-${{ runner.os }}-${{ hashFiles('recipes/laya-en-421m/conda-model*.json', 'recipes/julia-1/conda-model.json', 'recipes/kev-0.8b/conda-model.json') }}
+          key: weights-decision-gguf-${{ matrix.ecosystem }}-${{ runner.os }}-${{ hashFiles('recipes/laya-en-421m/conda-model*.json', 'recipes/julia-1/conda-model.json', 'recipes/kev-0.8b/conda-model.json') }}
 
       - name: Claim the restored cache as conda-model-owned
         run: |
@@ -561,7 +412,7 @@ jobs:
 
       - name: Fetch + verify weights (fail loudly)
         run: |
-          for env in laya q80 bf16; do conda run --no-capture-output -n "$env" cm fetch laya-en-421m; done
+          for env in q80 bf16; do conda run --no-capture-output -n "$env" cm fetch laya-en-421m; done
           conda run --no-capture-output -n julia cm fetch julia-1
           conda run --no-capture-output -n kev cm fetch kev-0.8b
 
@@ -572,15 +423,13 @@ jobs:
           path: ${{ env.CONDA_MODEL_CACHE }}
           key: ${{ steps.weights.outputs.cache-primary-key }}
 
-      - name: Parity, laya_f16 vs gguf_q80 and gguf_bf16
+      - name: Parity, gguf_bf16 vs gguf_q80
         timeout-minutes: 40
         run: |
           base="$(conda info --base)/envs"
-          for build in q80 bf16; do
-            python scripts/parity.py laya-en-421m 'laya_f16_*' "gguf_${build}_*" \
-              --probes recipes/laya-en-421m/probes.json \
-              --env-a "$base/laya" --env-b "$base/$build"
-          done
+          python scripts/parity.py laya-en-421m 'gguf_bf16_*' 'gguf_q80_*' \
+            --probes recipes/laya-en-421m/probes.json \
+            --env-a "$base/bf16" --env-b "$base/q80"
 
       - name: cm decide golden checks through a temporary llama-server
         timeout-minutes: 15
@@ -716,7 +565,7 @@ jobs:
           assert build.startswith("diffusers_f32_"), build
           engine = link["diffusers-engine"].get("build_string") or link["diffusers-engine"]["build"]
           assert engine == "h_cpu_7", engine  # no CUDA on this runner
-          for absent in ("llamacpp-engine", "airllm-engine", "laya-engine"):
+          for absent in ("llamacpp-engine", "airllm-engine"):
               assert absent not in link, absent
           print(build, engine, link["diffusers"]["version"], link["pytorch"]["version"])
           EOF

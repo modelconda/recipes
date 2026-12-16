@@ -80,12 +80,9 @@ published runtime that supports it**. All of these must hold:
 - **Assert it in `scripts/test_recipes.py`** for both ecosystems: present on one, absent on the
   other.
 
-**Current case:** the GGUF decision builds. These are `laya-en-421m`'s `gguf_*` builds plus
-`julia-1`, `kev-0.8b`, `kev-4b` and `lev`. They need `llama-server`'s `/v1/systemone`, which ships
-in `pkgs/main` `llama.cpp 0.6.0`. The newest conda-forge build, `11351`, predates it, and the
-feedstock is stalled on conda-forge/llama.cpp-feedstock#140. Tracked in #59. `laya-en-421m`'s
-default is the interim `laya_f16` build on both channels, so its build number does not depend on
-`ecosystem`.
+**Current case:** none. The GGUF decision builds (`laya-en-421m`, `julia-1`, `kev-0.8b`,
+`kev-4b`, `lev`) were main-only until conda-forge published `llama.cpp 13209` with
+`/v1/systemone`. They now build on both channels.
 
 **Why:** the alternative is to hold back a working model from every user because one ecosystem
 lags behind, or to fetch the newer runtime from a third channel. The first wastes a release that
@@ -104,8 +101,8 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
   counter. The build number is `rebuild + format_tier(+1000) + quant_tier(+100)`, and the build
   string embeds it, so a bump shifts every variant (e.g. `gguf_q4km_<hash>_1111` → `_1112`).
 - **Engine / core / app recipes** (`llamacpp-engine`, `conda-model-core`, `mlx-engine`,
-  `vllm-engine`, `conda-model`, `conda-model-airllm`, `airllm-engine`, `conda-model-laya`,
-  `laya-engine`, `conda-model-diffusers`, `diffusers-engine`, `doc-summarizer`, …): bump
+  `vllm-engine`, `conda-model`, `conda-model-airllm`, `airllm-engine`,
+  `conda-model-diffusers`, `diffusers-engine`, `doc-summarizer`, …): bump
   `build.number` **and** the `build.string` token that encodes it (`h4` → `h5`, `py_4` → `py_5`).
   Engines with a CUDA and a CPU build (`onnx-engine`, `diffusers-engine`) bump both and keep the
   CUDA build one higher (`h_cuda_1`/`h_cpu_0` → `h_cuda_2`/`h_cpu_1`).
@@ -116,9 +113,7 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
   build (`llamacpp-engine 0.3.0 h5`) and bump those recipes too. Wildcard pins
   (`qwen2.5-0.5b 1.0.0 gguf_q4km_*`) need no change. The AirLLM chain is `conda-model-airllm` →
   `airllm-engine` (pins `conda-model-airllm 0.1.0 py_N`) → the AirLLM model builds (pin
-  `airllm-engine 0.1.0 hN`). The Laya chain is the same shape: `conda-model-laya` → `laya-engine`
-  (pins `conda-model-laya 0.1.0 py_N`) → `laya-en-421m` (pins `laya-engine 0.1.0 hN`). The
-  diffusers chain is `conda-model-diffusers` → `diffusers-engine` (pins
+  `airllm-engine 0.1.0 hN`). The diffusers chain is `conda-model-diffusers` → `diffusers-engine` (pins
   `conda-model-diffusers 0.1.0 py_N`) → `z-image-turbo` (pins `diffusers-engine ==0.1.0` by
   version only, so the solver can pick the CUDA or CPU build. Bump `rebuild` when the engine
   changes anyway).
@@ -163,8 +158,8 @@ on the standard engine and deprecate the interim one. The full lifecycle is in
   - Every runtime dependency resolves from **both** ecosystems for each subdir the engine targets
     (see the channel policy above).
   - The model fills a real gap: a new capability, or a hardware class the roster doesn't serve.
-- **Name engines after the runtime they wrap, never after a task.** Use `laya-engine`, not
-  `decision-engine`. The task is a pointer field plus a CLI/serve contract we own, and it must not
+- **Name engines after the runtime they wrap, never after a task.** The retired Laya engine was
+  `laya-engine`, not `decision-engine`. The task is a pointer field plus a CLI/serve contract we own, and it must not
   change when the engine does. Mark an interim engine as *interim* in its `about.summary` and in
   [docs/packages.md](docs/packages.md), and name the standard engine it is expected to move to.
 - **Keep the code out of `conda-model-core`.** Follow the AirLLM layout: the library recipe → a
@@ -185,10 +180,12 @@ on the standard engine and deprecate the interim one. The full lifecycle is in
   until both builds return the same answers on a fixed probe set, within a stated tolerance.
   Parity also covers the request surface: the default moves only when the standard engine's
   `serve` endpoint, as released, accepts every request the interim engine's endpoint accepts. A
-  runtime shim that rewrites requests does not count. `laya-en-421m` waits on this: llama-server
-  0.6.0 passed answer parity but takes a narrower request shape than Laya's app.
+  runtime shim that rewrites requests does not count. The maintainers can accept a narrower
+  surface explicitly: `laya-en-421m` moved to llama.cpp, which passed answer parity but rejects
+  some requests Laya's app accepted (#66).
 - **Retire, don't delete.** A deprecated interim engine and its model builds stay in the channel for
   anyone who pinned them. Add no new models to it. Remove it only in a deliberate, announced cleanup.
+  An interim engine that was never published, like Laya's, can be removed outright.
 - **An interim runtime never weakens a safety rule.** For example, a model repo that ships Python
   (`trust_remote_code`, helper scripts) still may not put `.py` files in a pointer. Port the logic
   into our own checked-in adapter instead.

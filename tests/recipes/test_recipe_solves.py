@@ -14,47 +14,30 @@ def recipe_solves() -> dict[str, Any]:
     return runpy.run_path(Path(__file__).parents[2] / "scripts" / "test_recipes.py")
 
 
-@pytest.mark.parametrize("ecosystem", ["main", "forge"])
-def test_installed_engine_descriptor_matches_ecosystem(
+def test_installed_engine_descriptor_matches_recipe(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     recipe_solves: dict[str, Any],
-    ecosystem: str,
 ) -> None:
     check = recipe_solves["_assert_engine_descriptors"]
-    monkeypatch.setitem(check.__globals__, "ECOSYSTEM", ecosystem)
     engine = "llamacpp-engine"
     relative = f"share/conda-model/engines/{engine}/conda-model-engine.json"
     installed = tmp_path / relative
     installed.parent.mkdir(parents=True)
-    filename = (
-        "conda-model-engine.json"
-        if ecosystem == "main"
-        else "conda-model-engine-forge.json"
-    )
-    source = Path(__file__).parents[2] / "recipes" / engine / filename
+    source = Path(__file__).parents[2] / "recipes" / engine / "conda-model-engine.json"
     installed.write_bytes(source.read_bytes())
     metadata = tmp_path / "conda-meta"
     metadata.mkdir()
-    (metadata / f"{engine}-0.3.0-h18.json").write_text(
+    (metadata / f"{engine}-0.3.0-h21.json").write_text(
         json.dumps({"name": engine, "files": [relative]}), encoding="utf-8"
     )
     check(tmp_path)
-    wrong_file = (
-        "conda-model-engine-forge.json"
-        if ecosystem == "main"
-        else "conda-model-engine.json"
-    )
-    installed.write_bytes(source.with_name(wrong_file).read_bytes())
+    malformed = json.loads(source.read_text(encoding="utf-8"))
+    malformed["serve"].pop("decision")
+    installed.write_text(json.dumps(malformed), encoding="utf-8")
     with pytest.raises(AssertionError):
         check(tmp_path)
-    malformed = json.loads(source.read_text(encoding="utf-8"))
-    if ecosystem == "forge":
-        malformed["run"]["decision"] = "systemone-server"
-    else:
-        malformed["serve"].pop("decision")
-    installed.write_text(json.dumps(malformed), encoding="utf-8")
-    forged_source = tmp_path / "recipes" / engine / filename
+    forged_source = tmp_path / "recipes" / engine / "conda-model-engine.json"
     forged_source.parent.mkdir(parents=True)
     forged_source.write_bytes(installed.read_bytes())
     monkeypatch.setitem(check.__globals__, "ROOT", tmp_path)
@@ -272,86 +255,12 @@ def test_diffusers_cuda_engine_selection(
     assert calls == ["", "12.9"]
 
 
-def _laya_link(channel: Path, runtime: str, **override: str) -> list[dict]:
-    names = {
-        **dict.fromkeys(
-            ("laya-engine", "conda-model-laya", "laya", "conda-model-core"),
-            channel.as_uri(),
-        ),
-        **dict.fromkeys(
-            (
-                "pytorch",
-                "transformers",
-                "safetensors",
-                "huggingface_hub",
-                "fastapi",
-                "uvicorn",
-            ),
-            runtime,
-        ),
-        **override,
-    }
-    return [
-        {
-            "name": "laya-en-421m",
-            "build": "laya_f16_891102d_1114",
-            "base_url": channel.as_uri(),
-        },
-        *({"name": name, "build": "0", "base_url": url} for name, url in names.items()),
-    ]
-
-
-@pytest.mark.parametrize(
-    "override,ok",
-    [
-        ({}, True),
-        ({"pytorch": "https://conda.anaconda.org/third-party"}, False),
-        ({"laya": "https://conda.anaconda.org/conda-forge"}, False),
-        ({"airllm-engine": "file:///channel"}, False),
-    ],
-    ids=["ecosystem-only", "third-channel-torch", "laya-from-runtime", "airllm"],
-)
-def test_laya_solve_requires_the_blessed_channels(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    recipe_solves: dict[str, Any],
-    override: dict,
-    ok: bool,
-) -> None:
-    channel = tmp_path / "channel"
-    runtime = recipe_solves["RUNTIME_CHANNEL"]
-    specs: list[str] = []
-
-    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        specs.append(command[-1])
-        if command[-1].endswith("[build=safetensors_*]"):
-            error = {
-                "exception_name": "LibMambaUnsatisfiableError",
-                "message": command[-1],
-            }
-            raise subprocess.CalledProcessError(1, command, output=json.dumps(error))
-        plan = {"actions": {"LINK": _laya_link(channel, runtime, **override)}}
-        return subprocess.CompletedProcess(command, 0, stdout=json.dumps(plan))
-
-    monkeypatch.setattr(subprocess, "run", run)
-    check = recipe_solves["_assert_laya_solves"]
-    if ok:
-        check("conda", channel, python="3.13", solver="libmamba")
-        assert specs == [
-            "laya-en-421m[build=laya_*]",
-            "laya-en-421m[build=safetensors_*]",
-        ]
-    else:
-        with pytest.raises(AssertionError):
-            check("conda", channel, python="3.13", solver="libmamba")
-
-
 def _gguf_decision_link(
     channel: Path, runtime: str, name: str, build: str, **override: Any
 ) -> list[dict]:
     records = {
         name: {"build": build, "base_url": channel.as_uri()},
-        "llamacpp-engine": {"build": "h20", "base_url": channel.as_uri()},
+        "llamacpp-engine": {"build": "h21", "base_url": channel.as_uri()},
         "conda-model-core": {"build": "py_19", "base_url": channel.as_uri()},
         "llama.cpp": {
             "build": "cpu_openblas_0",
@@ -390,11 +299,11 @@ def _gguf_decision_link(
             False,
         ),
         ({"llamacpp-engine": {"build": "h15", "base_url": "file:///x"}}, False),
-        ({"laya-engine": {"build": "h9", "base_url": "file:///x"}}, False),
+        ({"pytorch": {"build": "0", "base_url": "file:///x"}}, False),
     ],
-    ids=["main-ok", "old-llama-cpp", "third-channel", "old-engine", "laya-stack"],
+    ids=["main-ok", "old-llama-cpp", "third-channel", "old-engine", "pytorch"],
 )
-def test_gguf_decision_builds_resolve_llama_cpp_0_6_on_main(
+def test_gguf_decision_builds_resolve_llama_cpp_from_the_runtime_channel(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     recipe_solves: dict[str, Any],
@@ -410,88 +319,22 @@ def test_gguf_decision_builds_resolve_llama_cpp_0_6_on_main(
         name: builds[0]
         for name, builds in check.__globals__["DECISION_GGUF_MODELS"].items()
     }
-    defaults["laya-en-421m"] = "gguf_q80_c06528c_114"
     specs: list[str] = []
 
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         spec = command[-1]
         specs.append(spec)
-        name = spec.split("[", 1)[0]
-        if spec == "laya-en-421m":
-            link = [
-                {
-                    "name": name,
-                    "version": "1.0.0",
-                    "build": "laya_f16_891102d_1114",
-                    "base_url": channel.as_uri(),
-                }
-            ]
-        else:
-            link = _gguf_decision_link(
-                channel, runtime, name, defaults[name], **override
-            )
+        link = _gguf_decision_link(channel, runtime, spec, defaults[spec], **override)
         plan = {"actions": {"LINK": link}}
         return subprocess.CompletedProcess(command, 0, stdout=json.dumps(plan))
 
     monkeypatch.setattr(subprocess, "run", run)
     if ok:
         check("conda", channel, python="3.13", solver="libmamba")
-        assert specs == [
-            "laya-en-421m",
-            "julia-1",
-            "kev-0.8b",
-            "kev-4b",
-            "lev",
-            "laya-en-421m[build=gguf_*]",
-        ]
+        assert specs == ["laya-en-421m", "julia-1", "kev-0.8b", "kev-4b", "lev"]
     else:
         with pytest.raises(AssertionError):
             check("conda", channel, python="3.13", solver="libmamba")
-
-
-@pytest.mark.parametrize(
-    "solver,subdir,ok",
-    [
-        ("classic", "osx-arm64", True),
-        ("libmamba", "osx-arm64", False),
-        ("classic", "linux-64", False),
-    ],
-    ids=["classic-osx-arm64", "libmamba-osx-arm64", "classic-linux-64"],
-)
-def test_bare_laya_gguf_default_only_under_classic_on_osx_arm64(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    recipe_solves: dict[str, Any],
-    solver: str,
-    subdir: str,
-    ok: bool,
-) -> None:
-    """Classic on osx-arm64 avoids laya_f16's tracked `nomkl` (blas openblas) and may resolve a
-    GGUF build; everywhere else the bare solve must resolve the laya_f16 default."""
-    channel = tmp_path / "channel"
-    check = recipe_solves["_assert_decision_gguf_solves"]
-    monkeypatch.setitem(check.__globals__, "ECOSYSTEM", "main")
-    monkeypatch.setitem(check.__globals__, "_host_subdir", lambda: subdir)
-    runtime = check.__globals__["CHANNELS"]["main"]
-    monkeypatch.setitem(check.__globals__, "RUNTIME_CHANNEL", runtime)
-    defaults = {
-        name: builds[0]
-        for name, builds in check.__globals__["DECISION_GGUF_MODELS"].items()
-    }
-    defaults["laya-en-421m"] = "gguf_q80_c06528c_114"
-
-    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        name = command[-1].split("[", 1)[0]
-        link = _gguf_decision_link(channel, runtime, name, defaults[name])
-        plan = {"actions": {"LINK": link}}
-        return subprocess.CompletedProcess(command, 0, stdout=json.dumps(plan))
-
-    monkeypatch.setattr(subprocess, "run", run)
-    if ok:
-        check("conda", channel, python="3.10", solver=solver)
-    else:
-        with pytest.raises(AssertionError):
-            check("conda", channel, python="3.10", solver=solver)
 
 
 _MAIN = "https://repo.anaconda.com/pkgs/main"
@@ -554,7 +397,7 @@ def _whisper_run(
         "bge-small-en": _record(
             "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1018", ours
         ),
-        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h20", ours),
+        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h21", ours),
         "llama.cpp": _record("llama.cpp", llama_version, "mps_h404e123_100", runtime),
     }
     if whisper["depends"][-1].startswith("libllama"):
@@ -765,7 +608,7 @@ def test_whisper_vendored_ggml_must_refuse_llama_cpp(
         channel,
         runtime,
         _WHISPER_VENDORED,
-        "10751",
+        "13209",
         combined=None if refused else {},
         calls=calls,
     )
@@ -792,25 +635,3 @@ def test_whisper_without_ggml_or_libllama_fails_loudly(
     monkeypatch.setattr(subprocess, "run", run)
     with pytest.raises(AssertionError):
         check("conda", channel, python="3.13", solver="libmamba")
-
-
-def test_gguf_decision_builds_do_not_resolve_on_forge(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, recipe_solves: dict[str, Any]
-) -> None:
-    check = recipe_solves["_assert_decision_gguf_solves"]
-    monkeypatch.setitem(check.__globals__, "ECOSYSTEM", "forge")
-    specs: list[str] = []
-
-    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        spec = command[-1]
-        specs.append(spec)
-        if spec == "laya-en-421m":
-            link = [{"name": spec, "build": "laya_f16_891102d_1114"}]
-            plan = {"actions": {"LINK": link}}
-            return subprocess.CompletedProcess(command, 0, stdout=json.dumps(plan))
-        error = {"exception_name": "PackagesNotFoundError", "message": spec}
-        raise subprocess.CalledProcessError(1, command, output=json.dumps(error))
-
-    monkeypatch.setattr(subprocess, "run", run)
-    check("conda", tmp_path, python="3.13", solver="libmamba")
-    assert len(specs) == 6

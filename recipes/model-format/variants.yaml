@@ -5,5 +5,4 @@ format:
   - onnx
   - ggml
   - safetensors
-  - laya
   - diffusers

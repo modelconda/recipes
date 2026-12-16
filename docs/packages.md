@@ -50,7 +50,6 @@ validates that choice and may select only a platform or accelerator build within
 | `mlx-engine` | MLX → `mlx-lm` | Apple Silicon only | `osx-arm64` | Honest platform gate — the package doesn't exist off Apple Silicon (`mlx-lm` is `osx-arm64`-only on both channels). |
 | `vllm-engine` | GPTQ → `vllm` | `__cuda >=12`, `__gpu_mem >=16` | `linux-64`, Python 3.11/3.12 | Requires a CUDA build of vLLM from the channel's ecosystem. Other platforms and GPU-less hosts cannot install this engine. NVIDIA execution is not verified in this POC. |
 | `airllm-engine` | safetensors → `conda-model-airllm` → `airllm` (+ `pytorch`; `mlx`, `psutil` on osx-arm64) | none on the engine; each model declares a **per-layer** `__gpu_mem` floor | `linux-64`, `osx-arm64` | Layer-streaming inference: a model too large for the GPU still runs, one decoder layer at a time. `run` only (no `chat`/`serve`): per-token time ≈ model bytes ÷ disk bandwidth. A per-subdir dependency bundle with no code of its own; the `conda-model-airllm` adapter it depends on does the run. The first run splits the checkpoint into shared, refcounted layer shards in the cache. AirLLM on macOS always uses its Llama-only MLX class. NVIDIA execution is not verified in this POC. |
-| `laya-engine` — **interim → `llamacpp-engine`** | laya → `conda-model-laya` → `laya` (+ `pytorch`) | none (CPU, MPS or CUDA through pytorch's own builds) | all | The first **interim engine** (see [package-authoring](package-authoring.md#interim-and-standard-engines)): it wraps Laya's reference runtime for the `decision` task, and is `laya-en-421m`'s default engine on both channels. llama.cpp 0.6.0 on `pkgs/main` runs Laya, so `laya-en-421m` also has opt-in GGUF builds there. The default moves to them once a released `llama-server` accepts every request Laya's app accepts. `noarch: generic`, with no code of its own; the `conda-model-laya` adapter does the work. `run`/`decide` and `serve` (`/v1/systemone` and `/v1/systemone/batch`, laya's own app); no `chat`. |
 | `whispercpp-engine` | ggml → `whisper.cpp` | none | all | `whisper.cpp` is on both channels for **every** target subdir, including `win-64` — no Windows gap here. |
 | `diffusers-engine` | diffusers → `conda-model-diffusers` → `diffusers` (+ `pytorch`, `transformers`, `accelerate`) | `h_cuda_*` requires `__cuda >=12` and CUDA pytorch; `h_cpu_*` is also available (MPS on Apple Silicon); each model declares a `__gpu_mem` floor | all (`noarch: generic`); models target `linux-64`, `win-64`, `osx-arm64` | A **standard** engine for `text-to-image` that needs an adapter: the stock `diffusers` library from the channel's own ecosystem, driven by `conda-model-diffusers`. The CUDA build has a higher build number, but solver preference is not a guarantee. `run` only: one prompt → one PNG. |
 
@@ -119,21 +118,19 @@ PyTorch.
 **Decision** — System One models that read a *state* and answer typed questions (`choice`,
 `score`, `noul`) with calibrated probabilities in one forward pass; nothing is generated:
 
-The GGUF decision builds are **main-channel only**: they need `llama-server`'s `/v1/systemone`,
-which ships in `pkgs/main` `llama.cpp` 0.6.0, and conda-forge's newest `llama.cpp` predates it
-(see AGENTS.md, "Ecosystem-only builds"). The forge `llamacpp-engine` descriptor omits both
-decision run and serve paths until that runtime supports them; tracked in #59. On a GGUF decision
+The decision models run on `llama-server`'s `/v1/systemone`, which ships in `pkgs/main`
+`llama.cpp` 0.6.0 and conda-forge `llama.cpp` 13209, so they build on both channels. On a decision
 model, `decide` starts a temporary `llama-server` and `serve` runs one in the foreground. That
-endpoint takes llama-server's request shape, which is narrower than Laya's app (see the README's
-"GGUF on llama.cpp" section).
+endpoint takes llama-server's request shape, which is narrower than Laya's own app (see the README's
+"Decisions" section).
 
 | Package | Format / task | Engine | Build variants | VRAM | Platforms | Demonstrates |
 |---|---|---|---|---|---|---|
-| `laya-en-421m` | laya or GGUF / decision | laya (interim); llamacpp | `laya_f16_*` (default, both channels); main only: `gguf_q80_*`, `gguf_bf16_*` (opt-in) | — | all | The English root checkpoint of `convaiinnovations/laya` (421M parameters). The default `laya_f16_*` build (~843 MB of safetensors) runs on the interim `laya-engine`. The GGUF builds (`ggml-org/Laya-GGUF`, Q8_0 ~449 MB and BF16 ~844 MB) matched it on a fixed probe set (`scripts/parity.py`) but are selected only with `[build=gguf_*]` or `--engine llamacpp`, until `llama-server` accepts Laya's request shape. `conda model decide laya-en-421m "I was charged twice" --choice department=billing,technical,shipping` prints a table of answers; `conda model serve` exposes `/v1/systemone`. |
-| `julia-1` | GGUF / decision | llamacpp | `gguf_q80_*` (default), `gguf_bf16_*` | — | all (main only) | A small Laya-type decision model (ModernBERT; Q8_0 ~168 MB). |
-| `kev-0.8b` | GGUF / decision | llamacpp | `gguf_q80_*` (default), `gguf_bf16_*` | — | all (main only) | A decoder-based (`qwen35`) decision model, Q8_0 ~812 MB. Give it task-specific instructions (`--ask`): it routes poorly on a bare question ID. |
-| `kev-4b` | GGUF / decision | llamacpp | `gguf_q4km_*` (default), `gguf_q80_*` | 4 GB | all (main only) | The larger Kev, Q4_K_M ~3.0 GB. |
-| `lev` | GGUF / decision | llamacpp | `gguf_q4km_*` (default), `gguf_q80_*` | 4 GB | all (main only) | A `qwen35` decision model that reads options from labels and answers `noul` on a 9-step rating scale, Q4_K_M ~3.0 GB. |
+| `laya-en-421m` | GGUF / decision | llamacpp | `gguf_q80_*` (default), `gguf_bf16_*` | — | all | The English root checkpoint of `convaiinnovations/laya` (421M parameters), from `ggml-org/Laya-GGUF` (Q8_0 ~449 MB, BF16 ~844 MB). `conda model decide laya-en-421m "I was charged twice" --choice department=billing,technical,shipping` prints a table of answers. `conda model serve` exposes `/v1/systemone`. |
+| `julia-1` | GGUF / decision | llamacpp | `gguf_q80_*` (default), `gguf_bf16_*` | — | all | A small Laya-type decision model (ModernBERT; Q8_0 ~168 MB). |
+| `kev-0.8b` | GGUF / decision | llamacpp | `gguf_q80_*` (default), `gguf_bf16_*` | — | all | A decoder-based (`qwen35`) decision model, Q8_0 ~812 MB. Give it task-specific instructions (`--ask`): it routes poorly on a bare question ID. |
+| `kev-4b` | GGUF / decision | llamacpp | `gguf_q4km_*` (default), `gguf_q80_*` | 4 GB | all | The larger Kev, Q4_K_M ~3.0 GB. |
+| `lev` | GGUF / decision | llamacpp | `gguf_q4km_*` (default), `gguf_q80_*` | 4 GB | all | A `qwen35` decision model that reads options from labels and answers `noul` on a 9-step rating scale, Q4_K_M ~3.0 GB. |
 
 **Image generation** — `text-to-image` models that write one PNG per `run`:
 
@@ -144,7 +141,7 @@ endpoint takes llama-server's request shape, which is narrower than Laya's app (
 ## The format mutex is opt-in
 
 `model-format` is an environment-wide weight-format mutex (one build per format:
-`gguf`/`mlx`/`gptq`/`onnx`/`ggml`/`safetensors`/`laya`/`diffusers`; at most one installs per env). Models now `run_constrained` it —
+`gguf`/`mlx`/`gptq`/`onnx`/`ggml`/`safetensors`/`diffusers`; at most one installs per env). Models now `run_constrained` it —
 they do **not** require it. A bare install allows different-format models whose runtime dependencies
 are compatible, such as an MLX model and a GGUF model on the same Mac. The mutex applies
 only when `model-format` is **explicitly present** in the solve: named on the command line, forced
@@ -202,8 +199,6 @@ Ollama cannot structurally serve a distributable tool that **depends on** a mode
 | `model-format` | `noarch: generic` | The opt-in weight-format mutex metapackage (see above). |
 | `conda-model-airllm` | `noarch: python` | The AirLLM adapter, installed only into environments with an AirLLM model (via `airllm-engine`). After reading the installed pointer, `conda-model-core` invokes the adapter module through the target environment's isolated Python. The adapter prepares the shared layer shards (lock, `.complete` marker, disk preflight, refcount token), draws the AirLLM status line, and generates in one process. Neither `conda-model-core` nor conda `base` carries AirLLM code. |
 | `airllm` | `noarch: python` | AirLLM 4.0.0 built from the pinned PyPI sdist. Every dependency (`pytorch`, `transformers`, `accelerate`, …) resolves from the channel's own ecosystem; optional extras (`bitsandbytes`, `flash-attn`) are deliberately absent. |
-| `conda-model-laya` | `noarch: python` | The Laya adapter, installed only into environments with a Laya model (via `laya-engine`). After reading the installed pointer, `conda-model-core` invokes the adapter module through the target environment's isolated Python, with requests on stdin and responses on stdout. It links the verified flat weights into a private temp checkpoint tree, runs Laya hard-offline, and pins every request to the installed checkpoint. |
-| `laya` | `noarch: python` | Laya 0.3.23 built from the pinned PyPI sdist, with its core dependencies and the `serve` extra (`fastapi`, `uvicorn`), every one resolved from the channel's own ecosystem. |
 | `conda-model-diffusers` | `noarch: python` | The diffusers adapter, installed only into environments with a text-to-image model (via `diffusers-engine`). `conda-model-core` invokes it through the target environment's isolated Python. It links the verified flat weights into a private temp pipeline tree, refuses any `model_index.json` component that is not a diffusers or transformers class (no repository code ever runs), loads the pipeline hard-offline with `local_files_only` and safetensors only, and writes the PNG atomically with the prompt, seed and settings in its metadata. `diffusers` itself comes straight from the ecosystem (`pkgs/main` 0.39, conda-forge 0.41), so there is no library recipe. |
 
 ---

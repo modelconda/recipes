@@ -85,3 +85,36 @@ jobs:
         run: pixi run --locked --environment package build-forge-channel
       - name: Test conda-forge channel on Python 3.14 with libmamba
         run: pixi run --locked --environment package python scripts/test_recipes.py --ecosystem forge --python 3.14 --solver libmamba
+      - name: Keep the conda-forge packages for upload
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: channel-forge-${{ matrix.os }}
+          path: channel-forge/*/*.conda
+          if-no-files-found: error
+          retention-days: 7
+
+  # Only the conda-forge builds go to the community channel. The anaconda-upload environment
+  # holds the token and only accepts deployments from main. Promote from dev to main by hand.
+  upload:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Upload to modelconda/label/dev
+    needs: packages-forge
+    runs-on: ubuntu-latest
+    environment: anaconda-upload
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: channel-forge-*
+          path: packages
+          merge-multiple: true
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          run-install: false
+          cache: false
+          global-environments: |
+            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
+      - name: Upload
+        env:
+          ANACONDA_API_KEY: ${{ secrets.ANACONDA_API_TOKEN }}
+        run: rattler-build upload anaconda --owner modelconda --channel dev packages/*/*.conda

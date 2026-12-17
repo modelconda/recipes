@@ -139,6 +139,9 @@ linux-64 CUDA probe, classic selected the CPU engine build even with CUDA 12.9 a
 3.12. The specific reason for that selection has not been established; do not attribute it to
 tracked features or a particular dependency without evidence.
 
+CI runs `scripts/test_recipes.py` with libmamba only, conda's default solver since 23.10. The
+classic differences described here still apply, and `--solver classic` reruns the checks by hand.
+
 For diffusers, `scripts/test_recipes.py` accepts either engine build for a classic CUDA solve,
 requires the CUDA engine for libmamba's CUDA probe, and checks that a selected CUDA engine pulls
 CUDA PyTorch. When CUDA is required, explicitly request `diffusers-engine[build=h_cuda_*]` alongside

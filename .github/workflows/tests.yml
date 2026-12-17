@@ -83,44 +83,148 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Only the conda-forge builds go to the community channel. The anaconda-upload environment
-  # holds the token and only accepts deployments from main. Promote from dev to main by hand.
-  upload:
+  # Only the conda-forge builds go to the community channel, on the dev label. Promote from dev to
+  # main by hand. `attest` signs the packages that aren't on anaconda.org yet and holds no upload
+  # secret. `upload` holds the secret in the anaconda-upload environment, which only accepts main,
+  # and has no signing identity.
+  attest:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    name: Upload to modelconda/label/dev
+    name: Attest new packages
     needs: packages-forge
     runs-on: ubuntu-latest
-    environment: anaconda-upload
+    permissions:
+      artifact-metadata: write # Record the attested packages.
+      attestations: write # Store build provenance and CEP 27 publication statements.
+      contents: read
+      id-token: write # Obtain the attestation signing identity.
+    outputs:
+      count: ${{ steps.select.outputs.count }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: channel-forge-*
           path: packages
+      # Every OS job builds the noarch packages, so keep the first copy of each file. A file that
+      # is already on anaconda.org is never replaced, so a changed package needs a new build number.
+      - name: Select packages that aren't on anaconda.org yet
+        id: select
+        run: |
+          set -euo pipefail
+          mkdir -p new
+          declare -A seen
+          for file in packages/*/*/*.conda; do
+            path=${file#packages/*/}
+            [[ -n ${seen[$path]:-} ]] && continue
+            seen[$path]=1
+            subdir=${path%%/*} filename=${path#*/}
+            stem=${filename%.conda}
+            rest=${stem%-*}
+            version=${rest##*-} name=${rest%-*}
+            status=$(curl -sS --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' \
+              "https://api.anaconda.org/dist/modelconda/$name/$version/$subdir/$filename")
+            case $status in
+              404) mkdir -p "new/$subdir" && cp "$file" "new/$subdir/" ;;
+              200) ;;
+              *) echo "::error::$path returned HTTP $status from anaconda.org"; exit 1 ;;
+            esac
+          done
+          count=$(find new -name '*.conda' | wc -l)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          find new -name '*.conda' | sort
+      - name: Record build provenance
+        id: provenance
+        if: steps.select.outputs.count != '0'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: new/*/*.conda
+      - name: Record CEP 27 publication channel
+        id: publication
+        if: steps.select.outputs.count != '0'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: new/*/*.conda
+          predicate-type: https://schemas.conda.org/attestations-publish-1.schema.json
+          predicate: '{"targetChannel":"https://conda.anaconda.org/modelconda/label/dev"}'
+      - name: Keep the bundles with the packages
+        if: steps.select.outputs.count != '0'
+        env:
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          PUBLICATION_BUNDLE: ${{ steps.publication.outputs.bundle-path }}
+        run: |
+          cp "$PROVENANCE_BUNDLE" new/provenance.sigstore.json
+          cp "$PUBLICATION_BUNDLE" new/publication.sigstore.json
+      - if: steps.select.outputs.count != '0'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: new-packages
+          path: new/
+          if-no-files-found: error
+          retention-days: 7
+
+  upload:
+    if: needs.attest.outputs.count != '0'
+    name: Upload to modelconda/label/dev
+    needs: attest
+    runs-on: ubuntu-latest
+    environment: anaconda-upload
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: new-packages
+          path: new
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
           global-environments: |
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
-      - name: Upload
+      - name: Verify attestation subjects, signer, source, and channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          verification=(
+            --repo "$GITHUB_REPOSITORY"
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/tests.yml"
+            --signer-digest "$GITHUB_SHA"
+            --source-digest "$GITHUB_SHA" --source-ref "$GITHUB_REF"
+            --cert-oidc-issuer https://token.actions.githubusercontent.com
+            --deny-self-hosted-runners
+          )
+          for package in new/*/*.conda; do
+            gh attestation verify "$package" "${verification[@]}" \
+              --bundle new/provenance.sigstore.json \
+              --predicate-type https://slsa.dev/provenance/v1 >/dev/null
+            gh attestation verify "$package" "${verification[@]}" \
+              --bundle new/publication.sigstore.json \
+              --predicate-type https://schemas.conda.org/attestations-publish-1.schema.json \
+              --format json \
+              | jq -e 'all(.[]; .verificationResult.statement.predicate.targetChannel ==
+                  "https://conda.anaconda.org/modelconda/label/dev")' >/dev/null
+            echo "verified $package"
+          done
+      - name: Upload without replacement
         env:
           ANACONDA_API_KEY: ${{ secrets.ANACONDA_API_TOKEN }}
-        # Each OS job builds the noarch packages, so upload the first copy of each file only.
-        # rattler-build stops at the first file that already exists, so upload one file at a time
-        # and skip those. ponytail: skips by filename, so a changed package needs a new build
-        # number (AGENTS.md) to replace the one on anaconda.org.
         run: |
-          declare -A seen
-          for file in packages/*/*/*.conda; do
-            name=${file#packages/*/}
-            [[ -n ${seen[$name]:-} ]] && continue
-            seen[$name]=1
-            if output=$(rattler-build upload anaconda --owner modelconda --channel dev "$file" 2>&1); then
-              echo "uploaded $file"
-            elif grep -q "already exists" <<<"$output"; then
-              echo "skipped $file, already on anaconda.org"
-            else
-              echo "$output"
-              exit 1
-            fi
+          set -euo pipefail
+          unset ANACONDA_FORCE
+          for package in new/*/*.conda; do
+            rattler-build upload anaconda --owner modelconda --channel dev "$package"
+          done
+      - name: Verify the uploaded hashes on anaconda.org
+        run: |
+          set -euo pipefail
+          for package in new/*/*.conda; do
+            subdir=$(basename "$(dirname "$package")") filename=$(basename "$package")
+            stem=${filename%.conda}
+            rest=${stem%-*}
+            version=${rest##*-} name=${rest%-*}
+            curl -fsS --connect-timeout 10 --max-time 30 \
+              "https://api.anaconda.org/dist/modelconda/$name/$version/$subdir/$filename" \
+              | jq -e --arg sha256 "$(sha256sum "$package" | cut -d' ' -f1)" \
+                  '.sha256 == $sha256 and (.labels | index("dev") != null)' >/dev/null
+            echo "published $subdir/$filename"
           done

@@ -30,7 +30,7 @@ build:
   skip: not ((linux and x86_64) or (osx and arm64))
 requirements:
   host:
-  - python >=3.10
+  - python >=3.11
   - conda-model-core >=0.2,<0.3
   run:
   - airllm-engine ==0.1.0 h0

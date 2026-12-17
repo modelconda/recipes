@@ -36,7 +36,7 @@ build:
     - copy /Y "%RECIPE_DIR%\pre-unlink.bat" "%PREFIX%\Scripts\.z-image-turbo-pre-unlink.bat"
 requirements:
   host:
-  - python >=3.10
+  - python >=3.11
   - conda-model-core >=0.2,<0.3
   run:
   # Version-only pin: diffusers-engine has a CUDA and a CPU/MPS build, chosen by the solver.

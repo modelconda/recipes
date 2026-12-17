@@ -30,7 +30,7 @@ build:
     - copy /Y "%RECIPE_DIR%\pre-unlink.bat" "%PREFIX%\Scripts\.phi-3-mini-pre-unlink.bat"
 requirements:
   host:
-  - python >=3.10
+  - python >=3.11
   - conda-model-core >=0.2,<0.3
   run:
   - if: format == "onnx"

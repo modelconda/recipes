@@ -18,11 +18,11 @@ build:
     - doc-summarizer = doc_summarizer:main
 requirements:
   host:
-  - python >=3.10
+  - python >=3.11
   - pip
   - setuptools >=61
   run:
-  - python >=3.10
+  - python >=3.11
   - conda-model-core >=0.2,<0.3
   - qwen2.5-0.5b ==1.0.0 gguf_q4km_*
   - model-format ==1.0 gguf_*

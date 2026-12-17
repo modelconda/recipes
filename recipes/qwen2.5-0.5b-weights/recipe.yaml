@@ -29,7 +29,7 @@ build:
     then: '"%PYTHON%" "%RECIPE_DIR%\build.py"'
 requirements:
   host:
-  - python >=3.10
+  - python >=3.11
   - conda-model-core >=0.2,<0.3
   run:
   - qwen2.5-0.5b ==1.0.0 gguf_${{ quant_token }}_${{ content_hash }}_*

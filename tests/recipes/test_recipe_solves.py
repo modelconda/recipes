@@ -105,7 +105,7 @@ def test_solve_fails_requires_expected_solver_error(
     arguments = ("conda", tmp_path, "qwen2.5-0.5b[build=mlx_*]", "gemma-2-2b")
     options = {
         "reason": "model-format",
-        "python": "3.10",
+        "python": "3.11",
         "solver": "classic",
         "env": {"CONDA_OVERRIDE_GPU_MEM": "24"},
     }
@@ -119,7 +119,7 @@ def test_solve_fails_requires_expected_solver_error(
     assert len(calls) == 1
     command, kwargs = calls[0]
     assert command[command.index("--solver") + 1] == "classic"
-    assert "python=3.10" in command
+    assert "python=3.11" in command
     assert command[-2:] == list(arguments[-2:])
     assert kwargs["env"]["CONDA_OVERRIDE_GPU_MEM"] == "24"
     assert kwargs["env"]["RECIPE_SOLVE_INHERITED"] == "present"

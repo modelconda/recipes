@@ -46,8 +46,8 @@ jobs:
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
       - name: Build recipe-v1 channel
         run: pixi run --locked --environment package build-channel
-      - name: Test on Python 3.10 with libmamba
-        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.10 --solver libmamba
+      - name: Test on Python 3.11 with libmamba
+        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.11 --solver libmamba
       - name: Test on Python 3.14 with libmamba
         run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14 --solver libmamba
 

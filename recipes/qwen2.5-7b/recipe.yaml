@@ -34,7 +34,7 @@ build:
     or (format == "gptq" and quant == "int4" and linux and x86_64) )
 requirements:
   host:
-  - python >=3.10
+  - python >=3.11
   - conda-model-core >=0.2,<0.3
   run:
   - if: format == "gguf"

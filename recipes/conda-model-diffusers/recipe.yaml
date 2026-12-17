@@ -15,11 +15,11 @@ build:
   script: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:
   host:
-  - python >=3.10
+  - python >=3.11
   - pip
   - setuptools >=61
   run:
-  - python >=3.10
+  - python >=3.11
   - conda-model-core >=0.2,<0.3
   # ZImagePipeline (z-image-turbo) arrived in diffusers 0.36.0; pkgs/main ships 0.39.0 and
   # conda-forge 0.41.0, so the adapter sticks to the public DiffusionPipeline API.

@@ -6,7 +6,7 @@ context:
   pointer_file: ${{ "conda-model.json" if quant == default_quant else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 11
+  rebuild: 12
   # A native GGUF decision model: llama.cpp is its only engine, so every build carries the format
   # tier, and +100 marks the default quant.
   build_number: ${{ rebuild + 1000 + (100 if quant == default_quant else 0) }}
@@ -16,8 +16,6 @@ package:
 build:
   number: ${{ build_number }}
   string: ${{ format }}_${{ quant_token }}_${{ content_hash }}_${{ build_number }}
-  # Ecosystem-only build (AGENTS.md): conda-forge's llama.cpp cannot run decision models yet.
-  skip: ecosystem == "forge"
   script:
   - if: unix
     then: python "$RECIPE_DIR/build.py" ${{ pointer_file }}
@@ -37,7 +35,7 @@ requirements:
   - python >=3.10
   - conda-model-core >=0.2,<0.3
   run:
-  - llamacpp-engine ==0.3.0 h22
+  - llamacpp-engine ==0.3.0 h23
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   ignore_run_exports:

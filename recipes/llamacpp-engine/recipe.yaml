@@ -3,28 +3,24 @@ package:
   name: llamacpp-engine
   version: 0.3.0
 build:
-  number: 22
-  string: h22
+  number: 23
+  string: h23
   noarch: generic
   script:
   - if: unix
     then: mkdir -p "$PREFIX/share/conda-model/engines/llamacpp-engine"
-  - if: unix and ecosystem == "main"
+  - if: unix
     then: cp "$RECIPE_DIR/conda-model-engine.json" "$PREFIX/share/conda-model/engines/llamacpp-engine/conda-model-engine.json"
-  - if: unix and ecosystem == "forge"
-    then: cp "$RECIPE_DIR/conda-model-engine-forge.json" "$PREFIX/share/conda-model/engines/llamacpp-engine/conda-model-engine.json"
   - if: win
     then: if not exist "%PREFIX%\share\conda-model\engines\llamacpp-engine" mkdir "%PREFIX%\share\conda-model\engines\llamacpp-engine"
-  - if: win and ecosystem == "main"
+  - if: win
     then: copy /Y "%RECIPE_DIR%\conda-model-engine.json" "%PREFIX%\share\conda-model\engines\llamacpp-engine\conda-model-engine.json"
-  - if: win and ecosystem == "forge"
-    then: copy /Y "%RECIPE_DIR%\conda-model-engine-forge.json" "%PREFIX%\share\conda-model\engines\llamacpp-engine\conda-model-engine.json"
 requirements:
   run:
   - if: ecosystem == "main"
     then: llama.cpp >=0.6.0,<0.6.1
   - if: ecosystem == "forge"
-    then: llama.cpp >=10751,<10752
+    then: llama.cpp >=13209,<13210[build_number=">=2"]
   - conda-model-core >=0.2,<0.3
 tests:
 - script: llama-cli --version

@@ -14,7 +14,7 @@ from conda.models.records import PackageRecord
 from conda.resolve import Resolve
 
 ROOT = Path(__file__).resolve().parent.parent
-LLAMA_CPP_VERSIONS = {"main": "0.6.0", "forge": "10751"}
+LLAMA_CPP_VERSIONS = {"main": "0.6.0", "forge": "13209"}
 
 
 def _render(name: str, rendered: list[dict], ecosystem: str) -> list[PackageRecord]:
@@ -126,9 +126,12 @@ def _assert_existing_update(
             ("llama.cpp", "0.0.10241"),
         )
     ]
+    # The forge engine also excludes broken builds by number, so use a recent build here.
     current_llama = PackageRecord.from_objects(
         next(record for record in external if record.name == "llama.cpp"),
         version=llama_cpp_version,
+        build="9",
+        build_number=9,
     )
     records = [*current, *installed, *external, current_llama]
     result = Resolve({record: record for record in records}).install(

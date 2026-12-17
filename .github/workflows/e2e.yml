@@ -302,10 +302,9 @@ jobs:
           fi
 
   decision-gguf:
-    # Decision models on llama.cpp, main channel only until conda-forge's llama.cpp can run them
-    # (conda-forge/llama.cpp-feedstock#166): parity of laya-en-421m's Q8_0 build against its BF16
-    # build, live `cm decide` golden checks through a temporary llama-server, one `cm serve` round
-    # trip, and no llama-server left running afterwards.
+    # Decision models on llama.cpp, against each ecosystem: parity of laya-en-421m's Q8_0 build
+    # against its BF16 build, live `cm decide` golden checks through a temporary llama-server, one
+    # `cm serve` round trip, and no llama-server left running afterwards.
     name: decision-gguf (linux-64 / ${{ matrix.ecosystem }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -317,6 +316,10 @@ jobs:
             channel: ./channel
             runtime: defaults
             llama: 0.6.0
+          - ecosystem: forge
+            channel: ./channel-forge
+            runtime: conda-forge
+            llama: "13209"
     env:
       CONDA_MODEL_NO_VRAM_GATE: "1"
       CONDA_MODEL_PREFETCH: "0"

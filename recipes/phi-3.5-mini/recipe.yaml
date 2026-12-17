@@ -6,7 +6,7 @@ context:
   pointer_file: ${{ "conda-model.json" if is_default_gguf else "conda-model-" ~ format ~ "-" ~ quant ~ ".json" }}
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 23
+  rebuild: 24
   default_quant: ${{ "q4_k_m" if format == "gguf" else ("4bit" if format == "mlx" else "int4") }}
   quant_tier: ${{ 100 if quant == default_quant else 0 }}
   build_number: ${{ rebuild + quant_tier + (1000 if format == "gguf" else 0) }}
@@ -38,7 +38,7 @@ requirements:
   - conda-model-core >=0.2,<0.3
   run:
   - if: format == "gguf"
-    then: llamacpp-engine ==0.3.0 h22
+    then: llamacpp-engine ==0.3.0 h23
   - if: format == "mlx"
     then: mlx-engine ==0.20.0 h19
   run_constraints:

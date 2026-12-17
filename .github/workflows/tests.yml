@@ -96,7 +96,6 @@ jobs:
         with:
           pattern: channel-forge-*
           path: packages
-          merge-multiple: true
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
@@ -106,11 +105,16 @@ jobs:
       - name: Upload
         env:
           ANACONDA_API_KEY: ${{ secrets.ANACONDA_API_TOKEN }}
+        # Each OS job builds the noarch packages, so upload the first copy of each file only.
         # rattler-build stops at the first file that already exists, so upload one file at a time
         # and skip those. ponytail: skips by filename, so a changed package needs a new build
         # number (AGENTS.md) to replace the one on anaconda.org.
         run: |
-          for file in packages/*/*.conda; do
+          declare -A seen
+          for file in packages/*/*/*.conda; do
+            name=${file#packages/*/}
+            [[ -n ${seen[$name]:-} ]] && continue
+            seen[$name]=1
             if output=$(rattler-build upload anaconda --owner modelconda --channel dev "$file" 2>&1); then
               echo "uploaded $file"
             elif grep -q "already exists" <<<"$output"; then

@@ -10,6 +10,11 @@ runs:
         persist-credentials: false
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        repository: modelconda/conda-model-core
+        path: .sources/conda-model-core
+        persist-credentials: false
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
         repository: modelconda/conda-model-airllm
         path: .sources/conda-model-airllm
         persist-credentials: false

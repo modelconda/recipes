@@ -1,8 +1,8 @@
 """Copy the source trees that the local-path recipes build into place.
 
-Seven recipes build from `source: path: ../../<dir>`. Until they build from release archives, copy
-those directories from sibling checkouts of modelconda/conda-model, conda-model-airllm,
-conda-model-diffusers, and examples:
+Six recipes build from `source: path: ../../<dir>`. Until they build from release archives, copy
+those directories from sibling checkouts of modelconda/conda-model, conda-model-core (for the
+schemas), conda-model-airllm, conda-model-diffusers, and examples:
 
     python scripts/sources.py [CHECKOUTS]    # CHECKOUTS defaults to the parent directory
 """
@@ -15,9 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CHECKOUTS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT.parent
 # ponytail: copies, not symlinks, so Windows runners need no symlink privilege.
 COPIES = {
-    "runtime": "conda-model/runtime",
-    "plugin": "conda-model/plugin",
-    "schemas": "conda-model/schemas",
+    "conda-model": "conda-model",
+    "schemas": "conda-model-core/schemas",
     "engines/airllm": "conda-model-airllm",
     "engines/diffusers": "conda-model-diffusers",
     "apps": "examples/apps",

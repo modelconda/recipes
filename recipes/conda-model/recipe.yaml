@@ -3,17 +3,22 @@ package:
   name: conda-model
   version: 0.1.0
 source:
-  path: ../../plugin
+  path: ../../conda-model
 build:
-  number: 24
-  string: py_24
+  number: 25
+  string: py_25
   noarch: python
-  script: python -m pip install . --no-deps --no-build-isolation -vv
+  script:
+    # ponytail: no release yet, so pin the version setuptools-scm would otherwise guess.
+    env:
+      SETUPTOOLS_SCM_PRETEND_VERSION: 0.1.0
+    content: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:
   host:
   - python >=3.10
   - pip
-  - setuptools >=61
+  - setuptools >=77
+  - setuptools-scm >=8
   run:
   - python >=3.10
   - conda >=25.5
@@ -29,4 +34,4 @@ tests:
     - pip
 about:
   summary: Conda model discovery, hardware gates, prefetch, and dispatch
-  repository: https://github.com/modelconda/recipes
+  repository: https://github.com/modelconda/conda-model

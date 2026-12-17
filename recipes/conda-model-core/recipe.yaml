@@ -5,12 +5,17 @@ package:
   name: conda-model-core
   version: ${{ version }}
 source:
-  path: ../../runtime
+  url: https://github.com/modelconda/conda-model-core/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: a399a1b3e4597d3c16c46b90352bb9d72ab7054fd7d2ad17f3a8ec144ffbb66b
 build:
-  number: 19
-  string: py_19
+  number: 20
+  string: py_20
   noarch: python
-  script: python -m pip install . --no-deps --no-build-isolation -vv
+  script:
+    # The release archive has no .git, so setuptools-scm takes the version from here.
+    env:
+      SETUPTOOLS_SCM_PRETEND_VERSION: ${{ version }}
+    content: python -m pip install . --no-deps --no-build-isolation -vv
   python:
     entry_points:
     - cm = conda_model_core.cli:main
@@ -18,7 +23,8 @@ requirements:
   host:
   - python >=3.10
   - pip
-  - setuptools >=61
+  - setuptools >=77
+  - setuptools-scm >=8
   run:
   - python >=3.10
 tests:
@@ -37,4 +43,4 @@ tests:
     - pip
 about:
   summary: Conda-free model pointer validation, materialization, and engine dispatch
-  repository: https://github.com/modelconda/recipes
+  repository: https://github.com/modelconda/conda-model-core

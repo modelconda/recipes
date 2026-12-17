@@ -5,7 +5,7 @@ markers = ["posix(reason): needs POSIX shell scripts, flock or symlinks; skipped
 
 [tool.ruff]
 target-version = "py310"
-extend-exclude = ["runtime", "plugin", "engines", "apps"]
+extend-exclude = ["conda-model", "schemas", "engines", "apps"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "FA", "I", "ISC", "RUF100", "T10", "TCH", "UP", "W"]
@@ -27,7 +27,7 @@ pyyaml = "*"
 
 # Run `python scripts/sources.py` first. These directories are copied from sibling checkouts.
 [tool.pixi.feature.dev.pypi-dependencies]
-conda-model-core = { path = "runtime", editable = true }
+conda-model-core = { git = "https://github.com/modelconda/conda-model-core.git", rev = "f2e8cf929140d9c55b4051828aa3106b2053ca0f" }
 conda-model-diffusers = { path = "engines/diffusers", editable = true }
 
 [tool.pixi.feature.dev.tasks]

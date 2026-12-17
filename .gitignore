@@ -32,8 +32,8 @@ docs/_static/mermaid/
 .builder-comparison/
 
 # Source trees copied by scripts/sources.py
-/runtime/
-/plugin/
+/conda-model/
 /schemas/
 /engines/
 /apps/
+/.sources/

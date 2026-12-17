@@ -6,7 +6,8 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 source:
-  path: ../../apps/notes-qa
+  url: https://github.com/modelconda/examples/archive/refs/tags/${{ name }}-v${{ version }}.tar.gz
+  sha256: 2b390d00c13be1e8abf512c81e8d7e86033472bc2346be5f0fb165bf38a8517c
 build:
   number: 0
   string: h0
@@ -15,9 +16,9 @@ build:
   - if: unix
     then: mkdir -p "$PREFIX/bin" "$PREFIX/share/notes-qa"
   - if: unix
-    then: cp "$SRC_DIR/bin/notes-qa" "$PREFIX/bin/notes-qa"
+    then: cp "$SRC_DIR/apps/notes-qa/bin/notes-qa" "$PREFIX/bin/notes-qa"
   - if: unix
-    then: cp "$SRC_DIR/app.py" "$PREFIX/share/notes-qa/app.py"
+    then: cp "$SRC_DIR/apps/notes-qa/app.py" "$PREFIX/share/notes-qa/app.py"
   - if: unix
     then: chmod +x "$PREFIX/bin/notes-qa"
   skip: win
@@ -32,7 +33,7 @@ requirements:
 about:
   summary: Multi-model RAG question answering over notes, resolved in one solve
   license: MIT
-  repository: https://github.com/modelconda/recipes
+  repository: https://github.com/modelconda/examples
 tests:
 - script:
   - notes-qa --help

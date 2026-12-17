@@ -6,11 +6,12 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 source:
-  path: ../../apps/report-writer
+  url: https://github.com/modelconda/examples/archive/refs/tags/${{ name }}-v${{ version }}.tar.gz
+  sha256: 34a0addfeaa2ce517e3255b9d3a791161f4e7768c7800a693fff63a636e69564
 build:
   number: 0
   noarch: python
-  script: python -m pip install . --no-deps --no-build-isolation -vv
+  script: python -m pip install ./apps/report-writer --no-deps --no-build-isolation -vv
   python:
     entry_points:
     - report-writer = report_writer:main
@@ -28,7 +29,7 @@ requirements:
 about:
   summary: Write a report from notes via a model shipped as a conda dependency
   license: MIT
-  repository: https://github.com/modelconda/recipes
+  repository: https://github.com/modelconda/examples
 tests:
 - script:
   - python -c "import report_writer"

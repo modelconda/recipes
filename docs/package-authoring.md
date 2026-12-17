@@ -355,7 +355,7 @@ new model (reference code only)
 
 - **The library recipe** (`recipes/airllm`): `noarch: python`, built from a pinned PyPI sdist or a
   tagged source release. It carries only the core dependencies, never optional extras.
-- **The adapter** (`recipes/conda-model-airllm`, source under `engines/airllm/`): a `noarch: python`
+- **The adapter** (`recipes/conda-model-airllm`, source in [conda-model-airllm](https://github.com/modelconda/conda-model-airllm)): a `noarch: python`
   package. `conda-model-core` reads the installed pointer, resolves the target environment's Python, and
   invokes `python -I -m conda_model_airllm`; it never imports the reference runtime itself. The
   public commands remain `conda model run`/`decide`/`serve MODEL` and `cm`.
@@ -372,7 +372,7 @@ Before writing any recipe, check every dependency on both ecosystems for each ta
 
 A standard runtime can also be a Python library with no CLI of its own. `diffusers-engine` is the
 worked example: `diffusers` and `pytorch` come straight from the ecosystem (no library recipe), and
-`conda-model-diffusers` (`engines/diffusers/`) is the adapter that turns the `text-to-image` run
+[`conda-model-diffusers`](https://github.com/modelconda/conda-model-diffusers) is the adapter that turns the `text-to-image` run
 contract into a pipeline call. It follows the same adapter → engine layout as an interim engine but
 is not marked interim, because there is nothing to swap it to. When the ecosystem's default
 `pytorch` would be a CPU build on a CUDA machine, give the engine a CUDA build that outranks the CPU

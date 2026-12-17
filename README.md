@@ -11,23 +11,15 @@ rules.
 
 ## Build locally
 
-Seven recipes still build from source trees in other repositories. Check those out next to this
-one, copy them in, then build and test a channel:
+Every recipe builds from a pinned source: a release archive with its SHA-256, a PyPI sdist, or
+Hugging Face files. Build and test a channel with:
 
 ```bash
-git clone https://github.com/modelconda/conda-model ../conda-model
-git clone https://github.com/modelconda/conda-model-airllm ../conda-model-airllm
-git clone https://github.com/modelconda/conda-model-diffusers ../conda-model-diffusers
-git clone https://github.com/modelconda/examples ../examples
-python scripts/sources.py
 pixi run --locked --environment package test-channel        # defaults flavor, ./channel
 pixi run --locked --environment package test-forge-channel  # conda-forge flavor, ./channel-forge
 ```
 
 `pixi run --locked --environment dev check` runs the recipe tests without building anything.
-
-Once those packages have GitHub releases, their recipes build from the release archives and
-`scripts/sources.py` goes away.
 
 ## Documentation
 

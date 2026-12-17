@@ -1,4 +1,6 @@
+import functools
 import json
+import urllib.request
 from pathlib import Path
 
 import jsonschema
@@ -35,8 +37,16 @@ def test_z_image_turbo_pointer_is_a_trusted_complete_pipeline():
     }
 
 
+# The schemas live in conda-model-core. Keep this tag in step with the conda-model-core recipe.
+CORE_SCHEMAS = (
+    "https://raw.githubusercontent.com/modelconda/conda-model-core/v0.2.0/schemas/"
+)
+
+
+@functools.cache
 def _schema_validator(name):
-    schema = json.loads((ROOT / "schemas" / name).read_text(encoding="utf-8"))
+    with urllib.request.urlopen(CORE_SCHEMAS + name, timeout=30) as response:
+        schema = json.load(response)
     validator = jsonschema.validators.validator_for(schema)
     validator.check_schema(schema)
     return validator(schema, format_checker=jsonschema.FormatChecker())

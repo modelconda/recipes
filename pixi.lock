@@ -232,8 +232,8 @@ environments:
       - conda: https://repo.anaconda.com/pkgs/main/noarch/pybind11-abi-5-hd3eb1b0_0.conda
       - conda: https://repo.anaconda.com/pkgs/main/noarch/tomli-w-1.2.0-pyhd3eb1b0_0.conda
       - conda: https://repo.anaconda.com/pkgs/main/noarch/tzdata-2026c-he532380_0.conda
-      - pypi: ./engines/diffusers
       - pypi: git+https://github.com/modelconda/conda-model-core.git?rev=f2e8cf929140d9c55b4051828aa3106b2053ca0f#f2e8cf929140d9c55b4051828aa3106b2053ca0f
+      - pypi: git+https://github.com/modelconda/conda-model-diffusers.git?rev=c402d750259b76a11949747e4eb29223ef7a9e10#c402d750259b76a11949747e4eb29223ef7a9e10
       osx-arm64:
       - conda: https://repo.anaconda.com/pkgs/main/noarch/ca-certificates-2026.12.3-h59cdc77_0.conda
       - conda: https://repo.anaconda.com/pkgs/main/noarch/certifi-2026.11.20-pyhd3eb1b0_0.conda
@@ -355,8 +355,8 @@ environments:
       - conda: https://repo.anaconda.com/pkgs/main/osx-arm64/yaml-cpp-0.9.0-h9fe17f6_1.conda
       - conda: https://repo.anaconda.com/pkgs/main/osx-arm64/zlib-1.3.2-hb4cf58c_0.conda
       - conda: https://repo.anaconda.com/pkgs/main/osx-arm64/zstd-1.5.7-h817c040_0.conda
-      - pypi: ./engines/diffusers
       - pypi: git+https://github.com/modelconda/conda-model-core.git?rev=f2e8cf929140d9c55b4051828aa3106b2053ca0f#f2e8cf929140d9c55b4051828aa3106b2053ca0f
+      - pypi: git+https://github.com/modelconda/conda-model-diffusers.git?rev=c402d750259b76a11949747e4eb29223ef7a9e10#c402d750259b76a11949747e4eb29223ef7a9e10
       win-64:
       - conda: https://repo.anaconda.com/pkgs/main/noarch/ca-certificates-2026.12.3-h382c6e5_0.conda
       - conda: https://repo.anaconda.com/pkgs/main/noarch/certifi-2026.11.20-pyhd3eb1b0_0.conda
@@ -466,8 +466,8 @@ environments:
       - conda: https://repo.anaconda.com/pkgs/main/win-64/yaml-cpp-0.9.0-h9081779_1.conda
       - conda: https://repo.anaconda.com/pkgs/main/win-64/zlib-1.3.2-h1c6eee0_0.conda
       - conda: https://repo.anaconda.com/pkgs/main/win-64/zstd-1.5.7-h56299aa_0.conda
-      - pypi: ./engines/diffusers
       - pypi: git+https://github.com/modelconda/conda-model-core.git?rev=f2e8cf929140d9c55b4051828aa3106b2053ca0f#f2e8cf929140d9c55b4051828aa3106b2053ca0f
+      - pypi: git+https://github.com/modelconda/conda-model-diffusers.git?rev=c402d750259b76a11949747e4eb29223ef7a9e10#c402d750259b76a11949747e4eb29223ef7a9e10
   docs:
     channels:
     - url: https://repo.anaconda.com/pkgs/main/
@@ -5878,12 +5878,13 @@ packages:
   size: 660146
   timestamp: 1758039218319
   indexed_timestamp: 1758039218319
-- pypi: ./engines/diffusers
-  name: conda-model-diffusers
-  requires_python: '>=3.10'
 - pypi: git+https://github.com/modelconda/conda-model-core.git?rev=f2e8cf929140d9c55b4051828aa3106b2053ca0f#f2e8cf929140d9c55b4051828aa3106b2053ca0f
   name: conda-model-core
   version: 0.2.0
+  requires_python: '>=3.10'
+- pypi: git+https://github.com/modelconda/conda-model-diffusers.git?rev=c402d750259b76a11949747e4eb29223ef7a9e10#c402d750259b76a11949747e4eb29223ef7a9e10
+  name: conda-model-diffusers
+  version: 0.1.0
   requires_python: '>=3.10'
 - pypi: https://files.pythonhosted.org/packages/01/f9/575c8d760eae1fc99651b7cc5efd96ad5379ca4d6b53750b0fb4fe983f34/imagesize-2.0.1-py3-none-any.whl
   name: imagesize

@@ -31,9 +31,3 @@ docs/_static/mermaid/
 # Local builder measurements, never published with recipes
 .builder-comparison/
 
-# Source trees copied by scripts/sources.py
-/conda-model/
-/schemas/
-/engines/
-/apps/
-/.sources/

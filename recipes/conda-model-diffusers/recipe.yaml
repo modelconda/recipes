@@ -6,7 +6,8 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 source:
-  path: ../../engines/diffusers
+  url: https://github.com/modelconda/${{ name }}/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 9d54a495de9d7cae6ae4ff83703485e1c004ac588f998c6321fc40ed063e06da
 build:
   number: 0
   string: py_0
@@ -30,4 +31,4 @@ tests:
   - python -c "import os, pathlib; targetPython = pathlib.Path(os.environ['PREFIX']) / ('Scripts' if os.name == 'nt' else 'bin'); assert not any((targetPython / name).exists() for name in ('conda-model-diffusers', 'conda-model-diffusers.exe', 'conda-model-diffusers-script.py'))"
 about:
   summary: diffusers adapter for conda model packages (pipeline layout, offline load, text-to-image)
-  repository: https://github.com/modelconda/recipes
+  repository: https://github.com/modelconda/conda-model-diffusers

@@ -1,17 +1,20 @@
 schema_version: 1
+context:
+  version: 0.2.0
 package:
   name: conda-model
-  version: 0.1.0
+  version: ${{ version }}
 source:
-  path: ../../conda-model
+  url: https://github.com/modelconda/conda-model/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 4d6a2e155202fd15885d055707afa5e09e3f3347bda5873489c5668579b9189f
 build:
   number: 0
   string: py_0
   noarch: python
   script:
-    # ponytail: no release yet, so pin the version setuptools-scm would otherwise guess.
+    # The release archive has no .git, so setuptools-scm takes the version from here.
     env:
-      SETUPTOOLS_SCM_PRETEND_VERSION: 0.1.0
+      SETUPTOOLS_SCM_PRETEND_VERSION: ${{ version }}
     content: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:
   host:

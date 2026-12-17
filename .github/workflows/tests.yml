@@ -21,7 +21,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/sources
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.74.0
@@ -39,7 +38,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/sources
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.74.0
@@ -66,7 +64,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/sources
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.74.0
@@ -109,4 +106,17 @@ jobs:
       - name: Upload
         env:
           ANACONDA_API_KEY: ${{ secrets.ANACONDA_API_TOKEN }}
-        run: rattler-build upload anaconda --owner modelconda --channel dev packages/*/*.conda
+        # rattler-build stops at the first file that already exists, so upload one file at a time
+        # and skip those. ponytail: skips by filename, so a changed package needs a new build
+        # number (AGENTS.md) to replace the one on anaconda.org.
+        run: |
+          for file in packages/*/*.conda; do
+            if output=$(rattler-build upload anaconda --owner modelconda --channel dev "$file" 2>&1); then
+              echo "uploaded $file"
+            elif grep -q "already exists" <<<"$output"; then
+              echo "skipped $file, already on anaconda.org"
+            else
+              echo "$output"
+              exit 1
+            fi
+          done

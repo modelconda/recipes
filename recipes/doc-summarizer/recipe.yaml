@@ -1,14 +1,18 @@
 schema_version: 1
-package:
+context:
   name: doc-summarizer
   version: 2.1.0
+package:
+  name: ${{ name }}
+  version: ${{ version }}
 source:
-  path: ../../apps/doc-summarizer
+  url: https://github.com/modelconda/examples/archive/refs/tags/${{ name }}-v${{ version }}.tar.gz
+  sha256: f01f9127bdc5ddd9e37c4f322489ce583cec24885f4b5a9f4c054ecd5096167f
 build:
   number: 0
   string: py_0
   noarch: python
-  script: python -m pip install . --no-deps --no-build-isolation -vv
+  script: python -m pip install ./apps/doc-summarizer --no-deps --no-build-isolation -vv
   python:
     entry_points:
     - doc-summarizer = doc_summarizer:main
@@ -32,4 +36,4 @@ tests:
     - pip
 about:
   summary: Minimal document summarizer backed by the packaged Qwen model
-  repository: https://github.com/modelconda/recipes
+  repository: https://github.com/modelconda/examples

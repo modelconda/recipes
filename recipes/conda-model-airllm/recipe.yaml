@@ -6,7 +6,8 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 source:
-  path: ../../engines/airllm
+  url: https://github.com/modelconda/${{ name }}/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: b0e719a35eb7dfa9b6deb83b8df536baca8c1ca5e40ed07fd950abf5c0a32f96
 build:
   skip: not ((linux and x86_64) or (osx and arm64))
   number: 0
@@ -24,7 +25,7 @@ requirements:
   - airllm ==4.0.1
 about:
   summary: AirLLM adapter for conda model packages (layer-shard cache, status line, generation)
-  repository: https://github.com/modelconda/recipes
+  repository: https://github.com/modelconda/conda-model-airllm
 tests:
 - script:
   - python -I -m conda_model_airllm --help

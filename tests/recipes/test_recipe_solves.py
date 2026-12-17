@@ -28,7 +28,7 @@ def test_installed_engine_descriptor_matches_recipe(
     installed.write_bytes(source.read_bytes())
     metadata = tmp_path / "conda-meta"
     metadata.mkdir()
-    (metadata / f"{engine}-0.3.0-h23.json").write_text(
+    (metadata / f"{engine}-0.3.0-h0.json").write_text(
         json.dumps({"name": engine, "files": [relative]}), encoding="utf-8"
     )
     check(tmp_path)
@@ -260,7 +260,7 @@ def _gguf_decision_link(
 ) -> list[dict]:
     records = {
         name: {"build": build, "base_url": channel.as_uri()},
-        "llamacpp-engine": {"build": "h23", "base_url": channel.as_uri()},
+        "llamacpp-engine": {"build": "h0", "base_url": channel.as_uri()},
         "conda-model-core": {"build": "py_0", "base_url": channel.as_uri()},
         "llama.cpp": {
             "build": "cpu_openblas_0",
@@ -397,7 +397,7 @@ def _whisper_run(
         "bge-small-en": _record(
             "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1000", ours
         ),
-        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h23", ours),
+        "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h0", ours),
         "llama.cpp": _record("llama.cpp", llama_version, "mps_h404e123_100", runtime),
     }
     if whisper["depends"][-1].startswith("libllama"):
@@ -406,9 +406,9 @@ def _whisper_run(
         )
     whisper_stack = {
         "whisper-base-en": _record(
-            "whisper-base-en", "1.0.0", "ggml_f16_a03779c_1017", ours
+            "whisper-base-en", "1.0.0", "ggml_f16_a03779c_1000", ours
         ),
-        "whispercpp-engine": _record("whispercpp-engine", "1.8.0", "h17", ours),
+        "whispercpp-engine": _record("whispercpp-engine", "1.8.0", "h0", ours),
         "whisper.cpp": whisper_link,
     }
 

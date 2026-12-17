@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI agents working in this repo.
+Guidance for AI agents working in this repository.
 
 ## Before proposing a model, read the admission strategy
 
@@ -117,10 +117,10 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
   `conda-model-diffusers 0.1.0 py_N`) → `z-image-turbo` (pins `diffusers-engine ==0.1.0` by
   version only, so the solver can pick the CUDA or CPU build. Bump `rebuild` when the engine
   changes anyway).
-- **Update hardcoded expectations:** `scripts/test_recipes.py` and `README.md` assert concrete
-  build numbers/strings, and the standalone manifests (`standalone/*/pixi.toml`) pin exact
-  `doc-summarizer` and `qwen2.5-0.5b-weights` builds; update them to the new rendered values in
-  the same commit.
+- **Update hardcoded expectations:** `scripts/test_recipes.py` and the tests in `tests/recipes/`
+  assert concrete build numbers and strings. Update them to the new rendered values in the same
+  commit. The standalone manifests in `modelconda/examples` pin exact `doc-summarizer` and
+  `qwen2.5-0.5b-weights` builds, so update them there too.
 
 **Why:** a rebuild without a bump reuses the same `name-version-build` filename, colliding with
 the artifact already in `./channel/` (or leaving stale cached repodata). Bumping is what lets the

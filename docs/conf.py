@@ -1,8 +1,8 @@
-"""Documentation for the checked-in model packaging proof of concept."""
+"""Documentation for recipes."""
 
 from pathlib import Path
 
-project = html_title = "conda-model"
+project = html_title = "recipes"
 extensions = [
     "myst_parser",
     "sphinx_design",
@@ -46,7 +46,7 @@ html_sidebars = {"**": ["sidebars/localtoc.html", "sidebars/edit-this-page.html"
 html_context = {
     "source_type": "github",
     "source_user": "modelconda",
-    "source_repo": "conda-model-poc",
+    "source_repo": "recipes",
     "source_version": "main",
     "source_docs_path": "/docs/",
 }

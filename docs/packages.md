@@ -1,8 +1,8 @@
 # Package catalog
 
-Use [the model tutorial](tutorials/first-model.md) to select a build, and
-[architecture](explanation/architecture.md#the-package-graph) to understand how
-that build selects an engine. See [commands and environments](reference/commands.md)
+Use [the model tutorial](https://modelconda.org/tutorials/first-model/) to select a build, and
+[architecture](https://modelconda.org/explanation/architecture/#the-package-graph) to understand how
+that build selects an engine. See [commands and environments](https://modelconda.org/conda-model/reference/commands/)
 for the optional plugin and plugin-free interfaces.
 
 This catalog lists the packages built by the **supported path**: `recipes/` + `scripts/build_recipes.py`
@@ -177,12 +177,12 @@ Ollama cannot structurally serve a distributable tool that **depends on** a mode
 > **transient** `llama-server --embeddings` (boot → drain → kill within one invocation), so it
 > stays on the right side of the project's no-daemon scope line. PDF text is extracted via `pypdf`;
 > scanned/image-only PDFs need OCR and are out of scope. See
-> [how-it-works.md](how-it-works.md) for the pointer/handoff mechanics this reuses.
+> [how-it-works.md](https://modelconda.org/conda-model/how-it-works/) for the pointer/handoff mechanics this reuses.
 
 | Package | Depends on | Platforms | Demonstrates |
 |---|---|---|---|
 | `notes-qa` | `bge-small-en` + `qwen2.5-0.5b[gguf_q4km_*]` + `llamacpp-engine` + `faiss-cpu` + `pypdf` | unix (`linux-64`, `linux-aarch64`, `osx-arm64`) | Multi-model RAG in one solve, live; PDF ingestion. Its dependency graph now resolves on `win-64` too (`faiss-cpu`/`pypdf` are there), but the launcher payload is POSIX-only in this POC. |
-| `model-swap` | `llama-swap` 262 + `conda-model-core` + PyYAML; no model dependency | `linux-64`, `linux-aarch64`, `osx-arm64` (main only) | Independent consumer of the inventory, pointers and engine descriptors: generates a llama-swap hand-off for installed OpenAI-protocol models. See [serve many models](how-to/serve-many-models.md). Forge availability is tracked in conda-model-poc#79. |
+| `model-swap` | `llama-swap` 262 + `conda-model-core` + PyYAML; no model dependency | `linux-64`, `linux-aarch64`, `osx-arm64` (main only) | Independent consumer of the inventory, pointers and engine descriptors: generates a llama-swap hand-off for installed OpenAI-protocol models. See [serve many models](https://modelconda.org/examples/how-to/serve-many-models/). Forge availability is tracked in conda-model-poc#79. |
 | `doc-summarizer` | `qwen2.5-0.5b[gguf_q4km_*]` → `llamacpp-engine` (+ `model-format 1.0 gguf_*`) | all | The canonical minimal application, and the governed-bundle example that opts into the gguf mutex. |
 | `report-writer` | `gemma-2-27b[gguf_*]` (floor 32 GB) + `llamacpp-engine` | all | Transitive VRAM refusal — install is refused for a 2nd-order dependency the user never named. |
 
@@ -200,5 +200,5 @@ Ollama cannot structurally serve a distributable tool that **depends on** a mode
 ---
 
 For how a pointer is resolved and handed to an engine, see
-[how-it-works.md](how-it-works.md). For the conceptual grouping (tiers and patterns) behind this
-roster, see [tech-tree.md](tech-tree.md).
+[how-it-works.md](https://modelconda.org/conda-model/how-it-works/). For the conceptual grouping (tiers and patterns) behind this
+roster, see tech-tree.md.

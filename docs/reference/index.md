@@ -1,14 +1,10 @@
 # Reference
 
-The package catalog and implementation reference describe the current prototype,
-not the proposed published channel or package consolidation.
-Use [commands and environments](commands.md) for CLI syntax, the catalog for
-available builds, and the implementation reference for metadata and lifecycle rules.
+The package catalog lists every engine, model, and application this repository builds. For CLI
+syntax, see [commands and environments](https://modelconda.org/conda-model/reference/commands/).
 
 ```{toctree}
 :maxdepth: 1
 
-commands
 ../packages
-../how-it-works
 ```

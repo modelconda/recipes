@@ -35,6 +35,7 @@ concurrency:
 
 jobs:
   conda-e2e:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: e2e (${{ matrix.os }} / ${{ matrix.subdir }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -73,10 +74,13 @@ jobs:
         shell: bash -el {0}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@v3
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           auto-update-conda: true
           python-version: "3.13"
@@ -93,7 +97,7 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/msys2
 
       - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
@@ -124,7 +128,7 @@ jobs:
           conda install -n ml -c ./channel -c defaults --override-channels -y doc-summarizer
 
       - name: Restore weight cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           # Restored right before the explicit fetch -- the one step that actually downloads weights.
           # Content-addressed by sha256, so keying on the canonical pointer is exact: a pin change
@@ -183,6 +187,7 @@ jobs:
           fi
 
   airllm-cpu:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # AirLLM layer streaming on a GPU-less linux-64 runner: the explicit `safetensors_*` build of
     # qwen2.5-0.5b, its one-time layer split into the shared cache, split reuse on a second run, and
     # GC of the derived split once the model is removed.
@@ -198,10 +203,13 @@ jobs:
       run:
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@v3
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           auto-update-conda: true
           python-version: "3.13"
@@ -213,7 +221,7 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
       - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
@@ -242,7 +250,7 @@ jobs:
 
       - name: Restore weight cache
         id: weights
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.MODEL_CACHE }}
           key: weights-qwen2.5-0.5b-safetensors-${{ runner.os }}-${{ hashFiles('recipes/qwen2.5-0.5b/conda-model-safetensors-bf16.json') }}
@@ -253,7 +261,7 @@ jobs:
       - name: Save weight cache
         # Saved right after the fetch: the job ends by removing the model, which GCs the blobs.
         if: steps.weights.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.MODEL_CACHE }}
           key: ${{ steps.weights.outputs.cache-primary-key }}
@@ -302,6 +310,7 @@ jobs:
           fi
 
   decision-gguf:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # Decision models on llama.cpp, against each ecosystem: parity of laya-en-421m's Q8_0 build
     # against its BF16 build, live `cm decide` golden checks through a temporary llama-server, one
     # `cm serve` round trip, and no llama-server left running afterwards.
@@ -332,10 +341,13 @@ jobs:
       run:
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@v3
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           auto-update-conda: true
           python-version: "3.13"
@@ -347,7 +359,7 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
       - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
@@ -398,7 +410,7 @@ jobs:
 
       - name: Restore weight cache
         id: weights
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CONDA_MODEL_CACHE }}
           key: weights-decision-gguf-${{ matrix.ecosystem }}-${{ runner.os }}-${{ hashFiles('recipes/laya-en-421m/conda-model*.json', 'recipes/julia-1/conda-model.json', 'recipes/kev-0.8b/conda-model.json') }}
@@ -418,7 +430,7 @@ jobs:
 
       - name: Save weight cache
         if: steps.weights.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CONDA_MODEL_CACHE }}
           key: ${{ steps.weights.outputs.cache-primary-key }}
@@ -497,6 +509,7 @@ jobs:
           fi
 
   diffusers-cpu:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # The text-to-image path on a GPU-less linux-64 runner, against each ecosystem: the diffusers
     # engine (CPU build) from the recipe channel, stock diffusers + pytorch from the ecosystem, and
     # a real ZImagePipeline run through `cm run` on a 4.5 MB random-weight test pipeline
@@ -526,10 +539,13 @@ jobs:
       run:
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@v3
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           auto-update-conda: true
           python-version: "3.13"
@@ -541,7 +557,7 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
       - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
@@ -617,152 +633,21 @@ jobs:
             echo "FAIL: temp layout trees survived: ${trees[*]}" >&2; exit 1
           fi
 
-  model-swap-e2e:
-    name: model-swap (main / ${{ matrix.subdir }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            subdir: linux-64
-          - os: macos-latest
-            subdir: osx-arm64
-    env:
-      CONDA_MODEL_NO_VRAM_GATE: "1"
-      CONDA_MODEL_PREFETCH: "0"
-      CONDA_MODEL_CACHE: ${{ github.workspace }}/conda-model-cache
-    defaults:
-      run:
-        shell: bash -el {0}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up conda
-        uses: conda-incubator/setup-miniconda@v3
-        with:
-          auto-update-conda: true
-          python-version: "3.13"
-          activate-environment: base
-
-      - name: Accept Anaconda channel Terms of Service
-        run: |
-          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
-          conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
-
-      - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11
-        with:
-          run-install: false
-          cache: false
-          locked: false
-          global-environments: |
-            --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
-
-      - name: Build main channel and install models
-        run: |
-          conda install -n base --yes --override-channels -c defaults conda-package-handling
-          python scripts/build_recipes.py --ecosystem main
-          conda create -n swap -y --override-channels -c ./channel -c defaults \
-            python=3.13 model-swap qwen2.5-0.5b gemma-2-2b
-          conda list -n swap qwen2.5-0.5b | grep -q gguf_q4km_
-          conda list -n swap gemma-2-2b | grep -q gguf_q4km_
-
-      - name: Restore weight cache
-        id: weights
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.CONDA_MODEL_CACHE }}
-          key: weights-model-swap-${{ runner.os }}-${{ hashFiles('recipes/qwen2.5-0.5b/conda-model.json', 'recipes/gemma-2-2b/conda-model.json') }}
-
-      - name: Claim the restored cache as conda-model-owned
-        run: |
-          marker="$CONDA_MODEL_CACHE/.conda-model-cache-v1"
-          if [ -d "$CONDA_MODEL_CACHE" ] && [ ! -f "$marker" ]; then
-            printf 'owned by conda-model-core\n' > "$marker"
-          fi
-
-      - name: Fetch, serve, and swap both models
-        timeout-minutes: 40
-        run: |
-          prefix="$(conda info --base)/envs/swap"
-          python - "$prefix" "$RUNNER_TEMP/model-swap.log" <<'EOF'
-          import json, os, signal, subprocess, sys, time, urllib.error, urllib.request
-
-          prefix, log_path = sys.argv[1:]
-          url = "http://127.0.0.1:8767"
-          def interrupted(signum, frame):
-              raise SystemExit(128 + signum)
-          signal.signal(signal.SIGINT, interrupted)
-          signal.signal(signal.SIGTERM, interrupted)
-          with open(log_path, "w+") as log:
-              process = subprocess.Popen(
-                  [os.path.join(prefix, "bin", "model-swap"), "up", "--fetch", "--listen", "127.0.0.1:8767"],
-                  stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-              )
-              try:
-                  deadline = time.monotonic() + 1200
-                  while True:
-                      if process.poll() is not None:
-                          raise RuntimeError(f"model-swap exited with {process.returncode}")
-                      try:
-                          with urllib.request.urlopen(url + "/running", timeout=2) as response:
-                              initial = json.load(response)
-                          break
-                      except urllib.error.URLError:
-                          if time.monotonic() >= deadline:
-                              raise TimeoutError("model-swap did not become ready")
-                          time.sleep(2)
-                  assert initial["running"] == [], initial
-                  for model in ("qwen2.5-0.5b", "gemma-2-2b"):
-                      body = json.dumps({"model": model, "messages": [{"role": "user", "content": "Say hello."}], "max_tokens": 32}).encode()
-                      request = urllib.request.Request(url + "/v1/chat/completions", data=body, headers={"Content-Type": "application/json"})
-                      with urllib.request.urlopen(request, timeout=300) as response:
-                          result = json.load(response)
-                      content = result["choices"][0]["message"]["content"]
-                      assert isinstance(content, str) and content.strip(), result
-                      with urllib.request.urlopen(url + "/running", timeout=10) as response:
-                          running = json.load(response)["running"]
-                      assert len(running) == 1 and running[0]["model"] == model and running[0]["state"] == "ready", running
-                      print(model, content, flush=True)
-              finally:
-                  try:
-                      os.killpg(process.pid, signal.SIGTERM)
-                  except ProcessLookupError:
-                      pass
-                  try:
-                      process.wait(timeout=15)
-                  except subprocess.TimeoutExpired:
-                      os.killpg(process.pid, signal.SIGKILL)
-                      process.wait(timeout=10)
-                  try:
-                      os.killpg(process.pid, signal.SIGKILL)
-                  except ProcessLookupError:
-                      pass
-                  log.flush()
-                  log.seek(0)
-                  print(log.read(), file=sys.stderr)
-          EOF
-
-      - name: Save weight cache
-        if: steps.weights.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ env.CONDA_MODEL_CACHE }}
-          key: ${{ steps.weights.outputs.cache-primary-key }}
-
   mlx-e2e:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: MLX inference (osx-arm64)
     permissions:
       contents: read
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+      - uses: ./.github/actions/sources
+        with:
+          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           environments: package
           global-environments: |

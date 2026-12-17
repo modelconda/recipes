@@ -1358,6 +1358,11 @@ def _assert_engine_variants(
         # the refusal, whose reason differs by solver, for one model.
         if solver == "classic":
             models = models[:1]
+        # conda-forge triton pins zstd <1.6 and llama.cpp 13209 needs zstd 1.6, so vllm and
+        # llama.cpp can't share a forge environment yet, and the format refusal never surfaces
+        # (modelconda/recipes#11).
+        if ECOSYSTEM == "forge":
+            models = ()
         for model in models:
             specs = (f"{model}[build=gptq_*]", "bge-small-en")
             if solver != "classic":

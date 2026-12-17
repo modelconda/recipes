@@ -85,8 +85,8 @@ jobs:
 
   # Only the conda-forge builds go to the community channel. `attest` waits for every check and
   # build, signs the packages that aren't on anaconda.org yet, and holds no upload secret. `upload`
-  # holds the secret in the anaconda-upload environment, which only accepts main and needs the
-  # other maintainer's approval. It has no signing identity.
+  # holds the secret in the anaconda-upload environment, which only accepts main and waits for a
+  # maintainer to approve the run. It has no signing identity.
   attest:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     name: Attest new packages

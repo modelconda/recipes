@@ -3,8 +3,8 @@ package:
   name: model-format
   version: '1.0'
 build:
-  number: 1
-  string: ${{ format }}_1
+  number: 0
+  string: ${{ format }}_0
   noarch: generic
 about:
   summary: Environment-wide weight-format mutex for conda model packages

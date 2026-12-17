@@ -159,7 +159,7 @@ def test_diffusers_solve_python_and_platform(
                     "name": name,
                     "base_url": url,
                     "build": (
-                        ("h_cuda_8" if cuda else "h_cpu_7")
+                        ("h_cuda_1" if cuda else "h_cpu_0")
                         if name == "diffusers-engine"
                         else ("cuda_0" if cuda else "cpu_0")
                     ),
@@ -197,13 +197,13 @@ def test_diffusers_solve_python_and_platform(
 @pytest.mark.parametrize(
     ("solver", "engine_build", "torch_build", "ok"),
     [
-        ("classic", "h_cpu_7", "cpu_0", True),
-        ("classic", "h_cpu_7", "cuda_0", True),
-        ("classic", "h_cuda_8", "cuda_0", True),
-        ("libmamba", "h_cuda_8", "cuda_0", True),
-        ("libmamba", "h_cpu_7", "cpu_0", False),
-        ("classic", "h_cuda_8", "cpu_0", False),
-        ("libmamba", "h_cuda_8", "cpu_0", False),
+        ("classic", "h_cpu_0", "cpu_0", True),
+        ("classic", "h_cpu_0", "cuda_0", True),
+        ("classic", "h_cuda_1", "cuda_0", True),
+        ("libmamba", "h_cuda_1", "cuda_0", True),
+        ("libmamba", "h_cpu_0", "cpu_0", False),
+        ("classic", "h_cuda_1", "cpu_0", False),
+        ("libmamba", "h_cuda_1", "cpu_0", False),
         ("classic", "h_other_2", "cuda_0", False),
         ("libmamba", "h_other_2", "cuda_0", False),
     ],
@@ -242,7 +242,7 @@ def test_diffusers_cuda_engine_selection(
             }
         )
         plan["z-image-turbo"] = {"build": check.__globals__["DIFFUSERS_BUILD"]}
-        plan["diffusers-engine"]["build"] = engine_build if cuda else "h_cpu_7"
+        plan["diffusers-engine"]["build"] = engine_build if cuda else "h_cpu_0"
         plan["pytorch"]["build"] = torch_build if cuda else "cpu_0"
         return plan
 
@@ -261,7 +261,7 @@ def _gguf_decision_link(
     records = {
         name: {"build": build, "base_url": channel.as_uri()},
         "llamacpp-engine": {"build": "h23", "base_url": channel.as_uri()},
-        "conda-model-core": {"build": "py_19", "base_url": channel.as_uri()},
+        "conda-model-core": {"build": "py_0", "base_url": channel.as_uri()},
         "llama.cpp": {
             "build": "cpu_openblas_0",
             "version": "0.6.0",
@@ -395,7 +395,7 @@ def _whisper_run(
     whisper_link = _record("whisper.cpp", whisper["version"], whisper["build"], runtime)
     llama_stack = {
         "bge-small-en": _record(
-            "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1020", ours
+            "bge-small-en", "1.0.0", "gguf_q4km_363a0a4_1000", ours
         ),
         "llamacpp-engine": _record("llamacpp-engine", "0.3.0", "h23", ours),
         "llama.cpp": _record("llama.cpp", llama_version, "mps_h404e123_100", runtime),

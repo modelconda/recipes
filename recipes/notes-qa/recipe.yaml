@@ -8,8 +8,8 @@ package:
 source:
   path: ../../apps/notes-qa
 build:
-  number: 8
-  string: h8
+  number: 0
+  string: h0
   noarch: generic
   script:
   - if: unix

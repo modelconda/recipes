@@ -6,8 +6,8 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 build:
-  number: 18
-  string: cuda18
+  number: 0
+  string: cuda0
   noarch: generic
   script:
   - if: unix

@@ -6,8 +6,8 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 build:
-  number: 17
-  string: h17
+  number: 0
+  string: h0
   noarch: generic
   script:
   - if: unix

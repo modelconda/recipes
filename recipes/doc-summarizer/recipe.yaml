@@ -5,8 +5,8 @@ package:
 source:
   path: ../../apps/doc-summarizer
 build:
-  number: 20
-  string: py_20
+  number: 0
+  string: py_0
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
   python:

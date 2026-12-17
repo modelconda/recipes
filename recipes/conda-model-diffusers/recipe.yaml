@@ -8,8 +8,8 @@ package:
 source:
   path: ../../engines/diffusers
 build:
-  number: 8
-  string: py_8
+  number: 0
+  string: py_0
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:

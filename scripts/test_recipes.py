@@ -534,7 +534,7 @@ def _assert_roster_repodata(channel: Path) -> None:
     for model in ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b"):
         if subdir == "linux-64":
             gptq = _model_build(channel, model, "gptq_int4_")
-            assert "vllm-engine 0.6.0 cuda18" in gptq["depends"], gptq
+            assert "vllm-engine 0.6.0 cuda0" in gptq["depends"], gptq
             assert "llamacpp-engine <0" not in gptq.get("constrains", []), gptq
         else:
             assert not any(
@@ -587,7 +587,7 @@ def _assert_qwen7b_collapse(channel: Path) -> None:
     assert "model-format 1.0 gguf_*" in gguf.get("constrains", []), gguf
     if _host_subdir() == "linux-64":
         gptq = _model_build(channel, "qwen2.5-7b", "gptq_int4_")
-        assert "vllm-engine 0.6.0 cuda18" in gptq["depends"], gptq["depends"]
+        assert "vllm-engine 0.6.0 cuda0" in gptq["depends"], gptq["depends"]
         assert gptq["build_number"] < 1000, gptq
         assert "__gpu_mem >=16" in gptq.get("constrains", []), gptq
         assert "model-format 1.0 gptq_*" in gptq.get("constrains", []), gptq
@@ -621,13 +621,13 @@ def _assert_airllm_repodata(channel: Path) -> None:
         assert len(adapters) == 1, adapters
         adapter = adapters[0]
         assert adapter["version"] == "0.1.0", adapter
-        assert adapter["build"] == "py_14" and adapter["build_number"] == 14, adapter
+        assert adapter["build"] == "py_0" and adapter["build_number"] == 0, adapter
         for dependency in ("airllm 4.0.1", "conda-model-core >=0.2,<0.3"):
             assert any(d.startswith(dependency) for d in adapter["depends"]), adapter
         assert len(engines) == 1, engines
         engine = engines[0]
-        assert engine["build"] == "h14" and engine["build_number"] == 14, engine
-        assert "conda-model-airllm 0.1.0 py_14" in engine["depends"], engine
+        assert engine["build"] == "h0" and engine["build_number"] == 0, engine
+        assert "conda-model-airllm 0.1.0 py_0" in engine["depends"], engine
         assert ("mlx" in engine["depends"]) is (subdir == "osx-arm64"), engine
         assert not any(d.startswith("__cuda") for d in engine["depends"]), engine
     else:
@@ -643,7 +643,7 @@ def _assert_airllm_repodata(channel: Path) -> None:
             assert not records, (model, records)
             continue
         record = _model_build(channel, model, "safetensors_bf16_")
-        assert "airllm-engine 0.1.0 h14" in record["depends"], record
+        assert "airllm-engine 0.1.0 h0" in record["depends"], record
         assert "model-format 1.0 safetensors_*" in record.get("constrains", []), record
         # Explicit-only: the default-quant tier, never the platform-default format tier.
         assert 100 <= record["build_number"] < 1000, record
@@ -767,11 +767,11 @@ LAYA_MODEL = "laya-en-421m"
 # GGUF decision models on llama.cpp, both ecosystems: model -> (default build, second build,
 # VRAM floor).
 DECISION_GGUF_MODELS = {
-    LAYA_MODEL: ("gguf_q80_c06528c_1117", "gguf_bf16_edeea94_1017", None),
-    "julia-1": ("gguf_q80_1ea6a7e_1112", "gguf_bf16_229d167_1012", None),
-    "kev-0.8b": ("gguf_q80_27278f3_1112", "gguf_bf16_5bb957b_1012", None),
-    "kev-4b": ("gguf_q4km_33ae6b1_1112", "gguf_q80_7c2ebed_1012", 4),
-    "lev": ("gguf_q4km_3f61b27_1112", "gguf_q80_c6b7083_1012", 4),
+    LAYA_MODEL: ("gguf_q80_c06528c_1100", "gguf_bf16_edeea94_1000", None),
+    "julia-1": ("gguf_q80_1ea6a7e_1100", "gguf_bf16_229d167_1000", None),
+    "kev-0.8b": ("gguf_q80_27278f3_1100", "gguf_bf16_5bb957b_1000", None),
+    "kev-4b": ("gguf_q4km_33ae6b1_1100", "gguf_q80_7c2ebed_1000", 4),
+    "lev": ("gguf_q4km_3f61b27_1100", "gguf_q80_c6b7083_1000", 4),
 }
 
 
@@ -843,7 +843,7 @@ def _assert_diffusers_repodata(channel: Path) -> None:
     adapters = _subdir_records(channel, "noarch", "conda-model-diffusers")
     assert len(adapters) == 1, adapters
     adapter = adapters[0]
-    assert adapter["build"] == "py_8" and adapter["build_number"] == 8, adapter
+    assert adapter["build"] == "py_0" and adapter["build_number"] == 0, adapter
     for dependency in ("conda-model-core >=0.2,<0.3", "diffusers >=0.36"):
         assert dependency in adapter["depends"], adapter
     assert not any(d.startswith("pytorch") for d in adapter["depends"]), adapter
@@ -852,9 +852,9 @@ def _assert_diffusers_repodata(channel: Path) -> None:
         record["build"]: record
         for record in _subdir_records(channel, "noarch", "diffusers-engine")
     }
-    assert set(engines) == {"h_cpu_7", "h_cuda_8"}, sorted(engines)
-    cpu, cuda = engines["h_cpu_7"], engines["h_cuda_8"]
-    assert cpu["build_number"] == 7 and cuda["build_number"] == 8, engines
+    assert set(engines) == {"h_cpu_0", "h_cuda_1"}, sorted(engines)
+    cpu, cuda = engines["h_cpu_0"], engines["h_cuda_1"]
+    assert cpu["build_number"] == 0 and cuda["build_number"] == 1, engines
     for engine in (cpu, cuda):
         for dependency in (
             "conda-model-diffusers 0.1.0 py_8",
@@ -929,15 +929,15 @@ def _assert_diffusers_solves(
 
     plan = solve("", python)
     engine = plan["diffusers-engine"]
-    assert (engine.get("build_string") or engine["build"]) == "h_cpu_7", engine
+    assert (engine.get("build_string") or engine["build"]) == "h_cpu_0", engine
     if subdir == "osx-arm64":
         return  # no CUDA pytorch for macOS: the CUDA engine build can never be chosen there
     plan = solve("12.9", "3.12")
     engine = plan["diffusers-engine"]
     engine_build = engine.get("build_string") or engine["build"]
-    allowed_builds = {"h_cpu_7", "h_cuda_8"} if solver == "classic" else {"h_cuda_8"}
+    allowed_builds = {"h_cpu_0", "h_cuda_1"} if solver == "classic" else {"h_cuda_1"}
     assert engine_build in allowed_builds, engine
-    if engine_build == "h_cuda_8":
+    if engine_build == "h_cuda_1":
         torch = plan["pytorch"]
         assert "cuda" in (torch.get("build_string") or torch["build"]), torch
 
@@ -1308,13 +1308,13 @@ def _assert_engine_variants(
         for record in _subdir_records(channel, "noarch", name)
     }
     cpu = _dry_run_link_records(
-        conda, channel, "onnx-engine[build=h_cpu_17]", python=python, solver=solver
+        conda, channel, "onnx-engine[build=h_cpu_0]", python=python, solver=solver
     )
     runtime = cpu["onnxruntime"]
     assert (runtime.get("build_string") or runtime["build"]).endswith("_cpu"), runtime
     assert (
         "onnxruntime >=1.22.2,<2 *_cpu"
-        in engines[("onnx-engine", "h_cpu_17")]["depends"]
+        in engines[("onnx-engine", "h_cpu_0")]["depends"]
     ), engines
 
     cuda_env = {"CONDA_OVERRIDE_CUDA": "12.9"}
@@ -1322,7 +1322,7 @@ def _assert_engine_variants(
         cuda = _dry_run_link_records(
             conda,
             channel,
-            "onnx-engine[build=h_cuda_18]",
+            "onnx-engine[build=h_cuda_1]",
             python="3.12",
             solver=solver,
             env=cuda_env,
@@ -1332,10 +1332,9 @@ def _assert_engine_variants(
         # defaults' CUDA build ends with `_cuda`; conda-forge's ends with `_cuda130`/`_cuda129`.
         assert "_cuda" in cuda_build and not cuda_build.endswith("_cpu"), runtime
         assert (
-            ONNX_CUDA_PINS[ECOSYSTEM]
-            in engines[("onnx-engine", "h_cuda_18")]["depends"]
+            ONNX_CUDA_PINS[ECOSYSTEM] in engines[("onnx-engine", "h_cuda_1")]["depends"]
         ), engines
-        for engine, runtime_flavor in (("h_cpu_17", "cuda"), ("h_cuda_18", "cpu")):
+        for engine, runtime_flavor in (("h_cpu_0", "cuda"), ("h_cuda_1", "cpu")):
             glob = ONNX_CUDA_GLOBS[ECOSYSTEM] if runtime_flavor == "cuda" else "*_cpu"
             assert _solve_fails(
                 conda,
@@ -1351,7 +1350,7 @@ def _assert_engine_variants(
     # Defaults CUDA vLLM supports linux-64. Overrides prove solving, not execution.
     if _host_subdir() == "linux-64":
         assert (
-            "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda18")]["depends"]
+            "vllm >=0.9.2,<1 cuda*" in engines[("vllm-engine", "cuda0")]["depends"]
         ), engines
         models = ("qwen2.5-0.5b", "qwen2.5-7b", "llama-3.1-8b")
         # Classic needs 40-70 minutes per model to solve a mixed vLLM + llama.cpp environment
@@ -1621,7 +1620,7 @@ def main(argv: list[str] | None = None) -> int:
             json.loads(app_records[0].read_text(encoding="utf-8"))
         )
         assert app_record["version"] == "2.1.0"
-        assert app_record["build_number"] == 20
+        assert app_record["build_number"] == 0
         assert "conda-model-core >=0.2,<0.3" in app_record["depends"]
         assert "qwen2.5-0.5b 1.0.0 gguf_q4km_*" in app_record["depends"]
 
@@ -1691,7 +1690,7 @@ assert pointer["files"][0]["size_bytes"] == 491400032
             weight_record = _normalized_record(
                 json.loads(weight_records[0].read_text(encoding="utf-8"))
             )
-            assert weight_record["build_number"] == 18
+            assert weight_record["build_number"] == 0
             assert "qwen2.5-0.5b 1.0.0 gguf_q4km_74a4da8_*" in weight_record["depends"]
             relative_model = model.relative_to(prefix).as_posix()
             assert relative_model in {

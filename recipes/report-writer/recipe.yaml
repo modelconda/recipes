@@ -8,13 +8,13 @@ package:
 source:
   path: ../../apps/report-writer
 build:
-  number: 17
+  number: 0
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
   python:
     entry_points:
     - report-writer = report_writer:main
-  string: py_17
+  string: py_0
 requirements:
   host:
   - python >=3.10

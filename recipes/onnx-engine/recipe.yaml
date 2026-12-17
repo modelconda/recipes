@@ -3,8 +3,8 @@ package:
   name: onnx-engine
   version: 1.20.0
 build:
-  number: ${{ 18 if cuda_enabled else 17 }}
-  string: ${{ "h_cuda_18" if cuda_enabled else "h_cpu_17" }}
+  number: ${{ 1 if cuda_enabled else 0 }}
+  string: ${{ "h_cuda_1" if cuda_enabled else "h_cpu_0" }}
   noarch: generic
   script:
   - if: unix

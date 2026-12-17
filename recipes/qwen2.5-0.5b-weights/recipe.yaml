@@ -15,8 +15,8 @@ source:
   file_name: Qwen2.5-0.5B-Instruct-GGUF-LICENSE
   sha256: 832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e
 build:
-  number: 18
-  string: gguf_${{ quant_token }}_${{ content_hash }}_18
+  number: 0
+  string: gguf_${{ quant_token }}_${{ content_hash }}_0
   noarch: generic
   dynamic_linking:
     binary_relocation: false

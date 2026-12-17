@@ -5,7 +5,7 @@ context:
   pointer_file: conda-model.json
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 8
+  rebuild: 0
   # One format and one quant: the default build (+1000 format tier, +100 quant tier).
   build_number: ${{ rebuild + 1000 + 100 }}
 package:

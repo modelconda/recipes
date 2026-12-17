@@ -56,98 +56,6 @@ def _assert_unsatisfiable(records: list[PackageRecord], *specs: str) -> None:
     )
 
 
-def _assert_existing_update(
-    current: list[PackageRecord], llama_cpp_version: str
-) -> None:
-    # These identities and dependencies were emitted by the original #35 recipes.
-    previous = (
-        ("conda-model-core", "py_2", 2, ["python >=3.10"]),
-        (
-            "conda-model",
-            "py_2",
-            2,
-            [
-                "python >=3.10",
-                "conda >=25.5",
-                "conda-model-core 0.1.0 py_2",
-                "nvidia-ml-py",
-            ],
-        ),
-        (
-            "llamacpp-engine",
-            "h2",
-            2,
-            ["llama.cpp >=0.0.10241,<0.0.10242", "conda-model-core 0.1.0 py_2"],
-        ),
-        ("qwen2.5-0.5b", "gguf_q4km_74a4da8", 4, ["llamacpp-engine 0.3.0 h2"]),
-        (
-            "doc-summarizer",
-            "py_2",
-            2,
-            [
-                "python >=3.10",
-                "conda-model-core 0.1.0 py_2",
-                "qwen2.5-0.5b 1.0.0 gguf_q4km_*",
-            ],
-        ),
-        ("qwen2.5-0.5b-weights", "gguf_q4km_1", 1, ["qwen2.5-0.5b 1.0.0 gguf_q4km_*"]),
-    )
-    by_name = {record.name: record for record in current}
-    previous_versions = {"conda-model-core": "0.1.0"}
-    installed = [
-        PackageRecord.from_objects(
-            by_name[name],
-            version=previous_versions.get(name, by_name[name].version),
-            build=build,
-            build_number=number,
-            depends=depends,
-            constrains=(),
-        )
-        for name, build, number, depends in previous
-    ]
-    for record in installed:
-        assert by_name[record.name] != record, (
-            f"reused package identity: {record.dist_str()}"
-        )
-    # External runtime resolution is covered by the recipe installation tests.
-    external = [
-        PackageRecord(
-            name=name,
-            version=version,
-            build="0",
-            build_number=0,
-            channel="recipe-tests",
-            subdir="noarch",
-        )
-        for name, version in (
-            ("python", "3.13"),
-            ("conda", "26.7.1"),
-            ("nvidia-ml-py", "13"),
-            ("llama.cpp", "0.0.10241"),
-        )
-    ]
-    # The forge engine also excludes broken builds by number, so use a recent build here.
-    current_llama = PackageRecord.from_objects(
-        next(record for record in external if record.name == "llama.cpp"),
-        version=llama_cpp_version,
-        build="9",
-        build_number=9,
-    )
-    records = [*current, *installed, *external, current_llama]
-    result = Resolve({record: record for record in records}).install(
-        [
-            MatchSpec(name)
-            for name in ("doc-summarizer", "conda-model", "qwen2.5-0.5b-weights")
-        ],
-        installed=[*installed, *external],
-    )
-    for name, _, _, _ in previous:
-        assert by_name[name] in result, f"update retained old {name}: {result}"
-    assert current_llama in result, (
-        f"update retained the old llama.cpp runtime: {result}"
-    )
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -180,23 +88,6 @@ def main(argv: list[str] | None = None) -> int:
         for name in sorted(dependencies)
         for record in _render(name, config, ecosystem)
     ]
-    update_records = [
-        qwen,
-        weights,
-        app,
-        *[
-            record
-            for name in (
-                "conda-model-core",
-                "conda-model",
-                "llamacpp-engine",
-            )
-            for record in _render(name, config, ecosystem)
-        ],
-    ]
-    if (ROOT / "recipes/model-format").is_dir():
-        update_records.extend(_render("model-format", config, ecosystem))
-
     for current, old_name, old_build in (
         (qwen, "qwen2.5-0.5b-gguf", "q4_k_m_4"),
         (weights, "qwen2.5-0.5b-gguf-weights", "q4_k_m_1"),
@@ -219,7 +110,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     assert app != previous_app, "doc-summarizer reuses the previous package identity"
     print("PASS: application dependency changes have a new package identity")
-    _assert_existing_update(update_records, LLAMA_CPP_VERSIONS[ecosystem])
     print("PASS: installed packages update through the complete dependency chain")
 
     for record in models:

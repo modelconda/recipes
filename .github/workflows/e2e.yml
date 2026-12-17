@@ -568,7 +568,7 @@ jobs:
           build = link["z-image-turbo"].get("build_string") or link["z-image-turbo"]["build"]
           assert build.startswith("diffusers_f32_"), build
           engine = link["diffusers-engine"].get("build_string") or link["diffusers-engine"]["build"]
-          assert engine == "h_cpu_7", engine  # no CUDA on this runner
+          assert engine == "h_cpu_0", engine  # no CUDA on this runner
           for absent in ("llamacpp-engine", "airllm-engine"):
               assert absent not in link, absent
           print(build, engine, link["diffusers"]["version"], link["pytorch"]["version"])
@@ -578,7 +578,7 @@ jobs:
         run: |
           conda create -n img -y --override-channels \
             -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" python=3.12 diffusers-engine
-          conda list -n img diffusers-engine | grep -q h_cpu_7
+          conda list -n img diffusers-engine | grep -q h_cpu_0
           prefix="$(conda info --base)/envs/img"
           mkdir -p "$prefix/share/conda-model/$FIXTURE"
           cp "tests/recipes/fixtures/$FIXTURE/conda-model.json" "$prefix/share/conda-model/$FIXTURE/"

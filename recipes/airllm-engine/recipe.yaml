@@ -6,8 +6,8 @@ package:
   name: ${{ name }}
   version: ${{ version }}
 build:
-  number: 14
-  string: h14
+  number: 0
+  string: h0
   script:
   - if: unix
     then:
@@ -20,7 +20,7 @@ build:
   skip: not ((linux and x86_64) or (osx and arm64))
 requirements:
   run:
-  - conda-model-airllm ==0.1.0 py_14
+  - conda-model-airllm ==0.1.0 py_0
   - pytorch
   - if: osx and arm64
     then: mlx

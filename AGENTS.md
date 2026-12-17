@@ -106,6 +106,9 @@ recipe's build number**, and propagate the bump to every recipe that pins the ch
   `build.number` **and** the `build.string` token that encodes it (`h4` → `h5`, `py_4` → `py_5`).
   Engines with a CUDA and a CPU build (`onnx-engine`, `diffusers-engine`) bump both and keep the
   CUDA build one higher (`h_cuda_1`/`h_cpu_0` → `h_cuda_2`/`h_cpu_1`).
+- **A new version starts at build 0.** Reset `build.number` (or `context.rebuild`) to 0 whenever
+  `package.version` changes, and keep counting from there until the next version. The first public
+  builds on the `modelconda` channel all started at 0 on December 17, 2026.
 - **Core is a range, not a build.** Every recipe depends on `conda-model-core >=0.2,<0.3`, so a
   core rebuild or patch release changes no other recipe. Bump the range only for a new minor
   series, and bump every recipe that carries it in the same commit.

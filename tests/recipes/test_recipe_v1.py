@@ -85,8 +85,8 @@ def test_llamacpp_recipe_selects_ecosystem_capabilities(subdir, ecosystem, tmp_p
         else 'llama.cpp >=13209,<13210[build_number=">=2"]'
     )
     assert expected_pin in recipe["requirements"]["run"]
-    assert recipe["build"]["number"] == 23
-    assert recipe["build"]["string"] == "h23"
+    assert recipe["build"]["number"] == 0
+    assert recipe["build"]["string"] == "h0"
 
 
 def test_recipe_openai_request_models():
@@ -132,7 +132,7 @@ def test_decision_recipe_builds_render_on_both_ecosystems(subdir, ecosystem, tmp
         for row in rows
     }
     laya = {build for name, build in builds if name == "laya-en-421m"}
-    assert laya == {"gguf_q80_c06528c_1117", "gguf_bf16_edeea94_1017"}
+    assert laya == {"gguf_q80_c06528c_1100", "gguf_bf16_edeea94_1000"}
     for model in models[1:]:
         assert len([build for name, build in builds if name == model]) == 2
 
@@ -152,12 +152,12 @@ def test_diffusers_stack_renders_for_its_subdirs(subdir, ecosystem, tmp_path) ->
         for row in rows
     )
     expected = [
-        ("conda-model-diffusers", "py_8"),
-        ("diffusers-engine", "h_cpu_7"),
-        ("diffusers-engine", "h_cuda_8"),
+        ("conda-model-diffusers", "py_0"),
+        ("diffusers-engine", "h_cpu_0"),
+        ("diffusers-engine", "h_cuda_1"),
     ]
     if subdir != "linux-aarch64":
-        expected.append(("z-image-turbo", "diffusers_f32_328a91d_1108"))
+        expected.append(("z-image-turbo", "diffusers_f32_328a91d_1100"))
     assert builds == sorted(expected)
     engines = {
         row["recipe"]["build"]["string"]: row["recipe"]["requirements"]["run"]
@@ -165,9 +165,9 @@ def test_diffusers_stack_renders_for_its_subdirs(subdir, ecosystem, tmp_path) ->
         if row["recipe"]["package"]["name"] == "diffusers-engine"
     }
     cuda_torch = "pytorch * gpu_cuda*" if ecosystem == "main" else "pytorch * cuda*"
-    assert cuda_torch in engines["h_cuda_8"] and "__cuda >=12" in engines["h_cuda_8"]
-    assert "pytorch" in engines["h_cpu_7"]
-    assert not any(str(dep).startswith("__cuda") for dep in engines["h_cpu_7"])
+    assert cuda_torch in engines["h_cuda_1"] and "__cuda >=12" in engines["h_cuda_1"]
+    assert "pytorch" in engines["h_cpu_0"]
+    assert not any(str(dep).startswith("__cuda") for dep in engines["h_cpu_0"])
 
 
 @pytest.mark.parametrize("subdir", ["osx-arm64", "linux-64", "linux-aarch64", "win-64"])

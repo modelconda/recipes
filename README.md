@@ -23,10 +23,9 @@ pixi run --locked --environment package test-forge-channel  # conda-forge flavor
 
 ## Verify a package
 
-CI attests every package before it uploads it to `modelconda/label/dev`: build provenance, and a
+CI attests every package before it uploads it to the `modelconda` channel: build provenance, and a
 [CEP 27](https://github.com/conda/ceps/blob/main/cep-0027.md) publication statement for
-`https://conda.anaconda.org/modelconda/label/dev`, the channel CI uploads to. Promotion to `main`
-is a separate manual copy and adds no attestation. A file on anaconda.org is never replaced. Download a
+`https://conda.anaconda.org/modelconda`. A file on anaconda.org is never replaced. Download a
 package and check both with the [GitHub CLI](https://cli.github.com/):
 
 ```bash
@@ -37,8 +36,6 @@ gh attestation verify PACKAGE.conda --repo modelconda/recipes \
   --signer-workflow modelconda/recipes/.github/workflows/tests.yml \
   --predicate-type https://schemas.conda.org/attestations-publish-1.schema.json
 ```
-
-Packages from the first uploads, before CI attested them, have no attestations.
 
 ## Documentation
 

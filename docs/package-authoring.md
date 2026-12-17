@@ -15,9 +15,7 @@ the matching pointer content. Compatible packaging rebuilds may share that conte
 
 The canonical artifacts use build numbers and build strings above the legacy hand-built packages.
 Their dependency floors keep a new plugin, engine, or model from retaining an old `conda-model-core` beneath it.
-These artifacts are for local integration until
-conda-model-poc#7 adds and bundles the repository's
-project license. Do not publish `conda-model-core`, the plugin, or an engine before that release prerequisite lands.
+CI publishes the conda-forge builds to `modelconda/label/dev`. Packages move to the `main` label by hand.
 
 ## Package identities and existing environments
 

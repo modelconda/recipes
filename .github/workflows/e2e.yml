@@ -28,6 +28,9 @@ on:
   pull_request:
   workflow_dispatch:  # allow manual runs from the Actions tab
 
+permissions:
+  contents: read
+
 concurrency:
   # Real weight downloads make this workflow expensive; cancel superseded runs on the same ref.
   group: e2e-${{ github.ref }}
@@ -74,6 +77,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
@@ -95,6 +100,7 @@ jobs:
       - name: Set up isolated build tool
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
+          pixi-version: v0.74.0
           run-install: false
           cache: false
           locked: false
@@ -141,7 +147,7 @@ jobs:
           # below would abort with "refusing to adopt nonempty cache override". This dir is used for
           # nothing but this cache, so stamping the marker is an honest ownership claim. Idempotent:
           # a no-op when the dir is absent (cache miss -> fetch creates + marks it) or already marked.
-          cache="${{ github.workspace }}/conda-model-cache"
+          cache="$CONDA_MODEL_CACHE"
           marker="$cache/.conda-model-cache-v1"
           if [ -d "$cache" ] && [ ! -f "$marker" ]; then
             printf 'owned by conda-model-core\n' > "$marker"
@@ -199,6 +205,8 @@ jobs:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
@@ -215,6 +223,7 @@ jobs:
       - name: Set up isolated build tool
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
+          pixi-version: v0.74.0
           run-install: false
           cache: false
           locked: false
@@ -328,11 +337,17 @@ jobs:
       # Preflight (llama.cpp 0.6.0): Laya Q8_0 billing p=0.982, BF16 0.981, Julia-1 Q8_0 0.972.
       GOLDEN_MIN_P: "0.90"
       PORT: "8766"
+      ECOSYSTEM: ${{ matrix.ecosystem }}
+      RECIPE_CHANNEL: ${{ matrix.channel }}
+      RUNTIME_CHANNEL: ${{ matrix.runtime }}
+      LLAMA_VERSION: ${{ matrix.llama }}
     defaults:
       run:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
@@ -349,6 +364,7 @@ jobs:
       - name: Set up isolated build tool
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
+          pixi-version: v0.74.0
           run-install: false
           cache: false
           locked: false
@@ -357,24 +373,24 @@ jobs:
       - name: Build the ${{ matrix.ecosystem }} recipe-v1 channel
         run: |
           conda install -n base --yes --override-channels -c defaults "conda-package-handling"
-          python scripts/build_recipes.py --ecosystem "${{ matrix.ecosystem }}"
+          python scripts/build_recipes.py --ecosystem "$ECOSYSTEM"
 
       - name: Install the plugin into base
         run: |
-          conda install -n base -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" --override-channels -y conda-model
+          conda install -n base -c "$RECIPE_CHANNEL" -c "$RUNTIME_CHANNEL" --override-channels -y conda-model
           conda model --help
 
       - name: Install every decision build into its own env
         run: |
           install() {
             conda create -n "$1" -y python=3.13
-            conda install -n "$1" -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" --override-channels -y "$2"
+            conda install -n "$1" -c "$RECIPE_CHANNEL" -c "$RUNTIME_CHANNEL" --override-channels -y "$2"
           }
           install q80 "laya-en-421m[build=gguf_q80_*]"
           install bf16 "laya-en-421m[build=gguf_bf16_*]"
           install julia julia-1
           install kev kev-0.8b
-          conda list -n q80 llama.cpp | grep -qE "^llama\.cpp +${{ matrix.llama }} "
+          conda list -n q80 llama.cpp | grep -qE "^llama\.cpp +${LLAMA_VERSION} "
           # CPU runner: the solver must pick a CPU llama.cpp build, not a CUDA one.
           if conda list -n q80 llama.cpp | grep -q cuda; then
             echo "FAIL: a CUDA llama.cpp build was selected on a GPU-less runner" >&2; exit 1
@@ -385,7 +401,7 @@ jobs:
 
       - name: A bare install resolves the Q8_0 default
         run: |
-          conda create -n bare --dry-run --json -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" --override-channels \
+          conda create -n bare --dry-run --json -c "$RECIPE_CHANNEL" -c "$RUNTIME_CHANNEL" --override-channels \
             python=3.13 laya-en-421m > "$RUNNER_TEMP/bare.json"
           python - "$RUNNER_TEMP/bare.json" <<'EOF'
           import json, sys
@@ -522,11 +538,16 @@ jobs:
       CONDA_MODEL_PREFETCH: "0"
       CONDA_MODEL_CACHE: ${{ github.workspace }}/conda-model-cache
       FIXTURE: tiny-random-z-image
+      ECOSYSTEM: ${{ matrix.ecosystem }}
+      RECIPE_CHANNEL: ${{ matrix.channel }}
+      RUNTIME_CHANNEL: ${{ matrix.runtime }}
     defaults:
       run:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
@@ -543,6 +564,7 @@ jobs:
       - name: Set up isolated build tool
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
+          pixi-version: v0.74.0
           run-install: false
           cache: false
           locked: false
@@ -551,12 +573,12 @@ jobs:
       - name: Build the ${{ matrix.ecosystem }} recipe-v1 channel
         run: |
           conda install -n base --yes --override-channels -c defaults "conda-package-handling"
-          python scripts/build_recipes.py --ecosystem "${{ matrix.ecosystem }}"
+          python scripts/build_recipes.py --ecosystem "$ECOSYSTEM"
 
       - name: z-image-turbo resolves the whole stack from this ecosystem
         run: |
           conda create -n zsolve --dry-run --json --override-channels \
-            -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" python=3.12 z-image-turbo \
+            -c "$RECIPE_CHANNEL" -c "$RUNTIME_CHANNEL" python=3.12 z-image-turbo \
             > "$RUNNER_TEMP/zsolve.json"
           python - "$RUNNER_TEMP/zsolve.json" <<'EOF'
           import json, sys
@@ -573,7 +595,7 @@ jobs:
       - name: Install the diffusers engine (CPU build)
         run: |
           conda create -n img -y --override-channels \
-            -c "${{ matrix.channel }}" -c "${{ matrix.runtime }}" python=3.12 diffusers-engine
+            -c "$RECIPE_CHANNEL" -c "$RUNTIME_CHANNEL" python=3.12 diffusers-engine
           conda list -n img diffusers-engine | grep -q h_cpu_0
           prefix="$(conda info --base)/envs/img"
           mkdir -p "$prefix/share/conda-model/$FIXTURE"
@@ -629,6 +651,7 @@ jobs:
           persist-credentials: false
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
+          pixi-version: v0.74.0
           environments: package
           global-environments: |
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1

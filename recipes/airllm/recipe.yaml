@@ -1,22 +1,23 @@
 schema_version: 1
 context:
   name: airllm
-  version: 4.0.0
+  version: 4.0.1
 package:
   name: ${{ name }}
   version: ${{ version }}
 source:
-  url: https://files.pythonhosted.org/packages/e2/16/eaa31d2e27d2212e9ef29f06b732e5d965beba9ce7d322422c3be461ad23/airllm-${{
+  url: https://files.pythonhosted.org/packages/57/22/ff6ea75eeedf646935e418d5d2d33c441f2377b71ec6d0c69fcf307c468a/airllm-${{
     version }}.tar.gz
-  sha256: 908d13e6254f65d02db4c78f18310a36831f2c1ca09d515679942ae7571539b4
+  sha256: e2205483cf738876f3d375486328eb7f376e0c768a1378cf3971d8e8aa2b103f
 build:
-  skip: not ((linux and x86_64) or (osx and arm64))
-  number: 1
+  # conda-forge publishes airllm, so only the main channel needs this recipe.
+  skip: not ((linux and x86_64) or (osx and arm64)) or ecosystem == "forge"
+  number: 0
   noarch: python
   script:
   - python -c "import shutil; shutil.rmtree('tests')"
   - python -m pip install . --no-deps --no-build-isolation -vv
-  string: py_1
+  string: py_0
 requirements:
   host:
   - python >=3.10

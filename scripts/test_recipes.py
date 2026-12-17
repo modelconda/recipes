@@ -609,21 +609,25 @@ def _assert_airllm_repodata(channel: Path) -> None:
     adapters = _subdir_records(channel, "noarch", "conda-model-airllm")
     engines = _subdir_records(channel, subdir, "airllm-engine")
     if subdir in ("linux-64", "osx-arm64"):
-        assert [r["version"] for r in library] == ["4.0.0"], library
-        assert any(d.startswith("pytorch >=2.4") for d in library[0]["depends"]), (
-            library
-        )
+        # conda-forge publishes airllm, so only the main channel carries our build.
+        if ECOSYSTEM == "forge":
+            assert not library, library
+        else:
+            assert [r["version"] for r in library] == ["4.0.1"], library
+            assert any(d.startswith("pytorch >=2.4") for d in library[0]["depends"]), (
+                library
+            )
         # The adapter carries the AirLLM code and pins both the library and the runtime.
         assert len(adapters) == 1, adapters
         adapter = adapters[0]
         assert adapter["version"] == "0.1.0", adapter
-        assert adapter["build"] == "py_13" and adapter["build_number"] == 13, adapter
-        for dependency in ("airllm 4.0.0", "conda-model-core >=0.2,<0.3"):
+        assert adapter["build"] == "py_14" and adapter["build_number"] == 14, adapter
+        for dependency in ("airllm 4.0.1", "conda-model-core >=0.2,<0.3"):
             assert any(d.startswith(dependency) for d in adapter["depends"]), adapter
         assert len(engines) == 1, engines
         engine = engines[0]
-        assert engine["build"] == "h13" and engine["build_number"] == 13, engine
-        assert "conda-model-airllm 0.1.0 py_13" in engine["depends"], engine
+        assert engine["build"] == "h14" and engine["build_number"] == 14, engine
+        assert "conda-model-airllm 0.1.0 py_14" in engine["depends"], engine
         assert ("mlx" in engine["depends"]) is (subdir == "osx-arm64"), engine
         assert not any(d.startswith("__cuda") for d in engine["depends"]), engine
     else:
@@ -639,7 +643,7 @@ def _assert_airllm_repodata(channel: Path) -> None:
             assert not records, (model, records)
             continue
         record = _model_build(channel, model, "safetensors_bf16_")
-        assert "airllm-engine 0.1.0 h13" in record["depends"], record
+        assert "airllm-engine 0.1.0 h14" in record["depends"], record
         assert "model-format 1.0 safetensors_*" in record.get("constrains", []), record
         # Explicit-only: the default-quant tier, never the platform-default format tier.
         assert 100 <= record["build_number"] < 1000, record
@@ -675,8 +679,11 @@ def _assert_airllm_solves(
         plan = _dry_run_link_records(conda, channel, spec, python=python, solver=solver)
         build = plan[model].get("build_string") or plan[model]["build"]
         assert build.startswith("safetensors_bf16_"), plan[model]
-        for name in ("airllm-engine", "conda-model-airllm", "airllm"):
+        for name in ("airllm-engine", "conda-model-airllm"):
             assert plan[name]["base_url"] == channel.as_uri(), plan[name]
+        assert plan["airllm"]["base_url"] == (
+            RUNTIME_CHANNEL if ECOSYSTEM == "forge" else channel.as_uri()
+        ), plan["airllm"]
         for name in ("pytorch", "transformers", "accelerate", "safetensors"):
             assert plan[name]["base_url"] == RUNTIME_CHANNEL, (name, plan[name])
         assert "llamacpp-engine" not in plan, plan
@@ -747,8 +754,11 @@ def _assert_airllm_thesis(
     assert (model.get("build_string") or model["build"]).startswith(
         "safetensors_bf16_"
     ), model
-    for name in ("airllm-engine", "conda-model-airllm", "airllm"):
+    for name in ("airllm-engine", "conda-model-airllm"):
         assert link[name]["base_url"] == channel.as_uri(), link[name]
+    assert link["airllm"]["base_url"] == (
+        RUNTIME_CHANNEL if ECOSYSTEM == "forge" else channel.as_uri()
+    ), link["airllm"]
     assert link["pytorch"]["base_url"] == RUNTIME_CHANNEL, link["pytorch"]
     print("PASS: 4 GiB GPU refuses llama-3.3-70b GGUF and installs its AirLLM build")
 

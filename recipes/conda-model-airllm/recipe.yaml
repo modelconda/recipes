@@ -9,8 +9,8 @@ source:
   path: ../../engines/airllm
 build:
   skip: not ((linux and x86_64) or (osx and arm64))
-  number: 13
-  string: py_13
+  number: 14
+  string: py_14
   noarch: python
   script: python -m pip install . --no-deps --no-build-isolation -vv
 requirements:
@@ -21,7 +21,7 @@ requirements:
   run:
   - python >=3.10
   - conda-model-core >=0.2,<0.3
-  - airllm ==4.0.0
+  - airllm ==4.0.1
 about:
   summary: AirLLM adapter for conda model packages (layer-shard cache, status line, generation)
   repository: https://github.com/modelconda/recipes

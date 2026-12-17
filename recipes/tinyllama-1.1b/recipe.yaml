@@ -5,7 +5,7 @@ context:
   pointer_file: conda-model.json
   quant_token: ${{ load_from_file(pointer_file)["quant"] | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 13
+  rebuild: 14
   build_number: ${{ rebuild + 100 }}
 package:
   name: ${{ name }}
@@ -33,7 +33,7 @@ requirements:
   - python >=3.10
   - conda-model-core >=0.2,<0.3
   run:
-  - airllm-engine ==0.1.0 h13
+  - airllm-engine ==0.1.0 h14
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   - __gpu_mem >=2

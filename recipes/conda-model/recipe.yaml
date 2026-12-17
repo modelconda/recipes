@@ -5,8 +5,8 @@ package:
 source:
   path: ../../conda-model
 build:
-  number: 25
-  string: py_25
+  number: 0
+  string: py_0
   noarch: python
   script:
     # ponytail: no release yet, so pin the version setuptools-scm would otherwise guess.

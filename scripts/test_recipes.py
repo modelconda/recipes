@@ -1626,8 +1626,8 @@ def main(argv: list[str] | None = None) -> int:
         assert "qwen2.5-0.5b 1.0.0 gguf_q4km_*" in app_record["depends"]
 
         for package, expected_build_number in (
-            ("conda-model-core", 20),
-            ("conda-model", 25),
+            ("conda-model-core", 0),
+            ("conda-model", 0),
             ("llamacpp-engine", 23),
         ):
             package_records = list(

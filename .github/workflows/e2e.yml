@@ -35,7 +35,6 @@ concurrency:
 
 jobs:
   conda-e2e:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: e2e (${{ matrix.os }} / ${{ matrix.subdir }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -76,8 +75,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sources
-        with:
-          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
@@ -187,7 +184,6 @@ jobs:
           fi
 
   airllm-cpu:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # AirLLM layer streaming on a GPU-less linux-64 runner: the explicit `safetensors_*` build of
     # qwen2.5-0.5b, its one-time layer split into the shared cache, split reuse on a second run, and
     # GC of the derived split once the model is removed.
@@ -205,8 +201,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sources
-        with:
-          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
@@ -310,7 +304,6 @@ jobs:
           fi
 
   decision-gguf:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # Decision models on llama.cpp, against each ecosystem: parity of laya-en-421m's Q8_0 build
     # against its BF16 build, live `cm decide` golden checks through a temporary llama-server, one
     # `cm serve` round trip, and no llama-server left running afterwards.
@@ -343,8 +336,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sources
-        with:
-          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
@@ -509,7 +500,6 @@ jobs:
           fi
 
   diffusers-cpu:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     # The text-to-image path on a GPU-less linux-64 runner, against each ecosystem: the diffusers
     # engine (CPU build) from the recipe channel, stock diffusers + pytorch from the ecosystem, and
     # a real ZImagePipeline run through `cm run` on a 4.5 MB random-weight test pipeline
@@ -541,8 +531,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sources
-        with:
-          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
@@ -634,7 +622,6 @@ jobs:
           fi
 
   mlx-e2e:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: MLX inference (osx-arm64)
     permissions:
       contents: read
@@ -645,8 +632,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/sources
-        with:
-          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           environments: package

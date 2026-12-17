@@ -22,8 +22,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/sources
-        with:
-          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.74.0
@@ -31,7 +29,6 @@ jobs:
       - run: pixi run --locked --environment dev check
 
   packages:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: Recipe packages (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -43,8 +40,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/sources
-        with:
-          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.74.0
@@ -61,7 +56,6 @@ jobs:
   # The conda-forge channel builds from the same recipe tree into ./channel-forge and never reads
   # ./channel, so it runs in parallel with `packages` instead of after it.
   packages-forge:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     name: Recipe packages conda-forge (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -73,8 +67,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/sources
-        with:
-          token: ${{ secrets.MODELCONDA_READ_TOKEN }}
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.74.0

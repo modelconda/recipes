@@ -73,13 +73,13 @@ jobs:
         shell: bash -el {0}
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sources
         with:
           token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167 # v3.3.0
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           auto-update-conda: true
           python-version: "3.13"
@@ -96,7 +96,7 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/msys2
 
       - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
@@ -127,7 +127,7 @@ jobs:
           conda install -n ml -c ./channel -c defaults --override-channels -y doc-summarizer
 
       - name: Restore weight cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           # Restored right before the explicit fetch -- the one step that actually downloads weights.
           # Content-addressed by sha256, so keying on the canonical pointer is exact: a pin change
@@ -201,13 +201,13 @@ jobs:
       run:
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sources
         with:
           token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167 # v3.3.0
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           auto-update-conda: true
           python-version: "3.13"
@@ -219,7 +219,7 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
       - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
@@ -248,7 +248,7 @@ jobs:
 
       - name: Restore weight cache
         id: weights
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.MODEL_CACHE }}
           key: weights-qwen2.5-0.5b-safetensors-${{ runner.os }}-${{ hashFiles('recipes/qwen2.5-0.5b/conda-model-safetensors-bf16.json') }}
@@ -259,7 +259,7 @@ jobs:
       - name: Save weight cache
         # Saved right after the fetch: the job ends by removing the model, which GCs the blobs.
         if: steps.weights.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.MODEL_CACHE }}
           key: ${{ steps.weights.outputs.cache-primary-key }}
@@ -335,13 +335,13 @@ jobs:
       run:
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sources
         with:
           token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167 # v3.3.0
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           auto-update-conda: true
           python-version: "3.13"
@@ -353,7 +353,7 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
       - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
@@ -404,7 +404,7 @@ jobs:
 
       - name: Restore weight cache
         id: weights
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CONDA_MODEL_CACHE }}
           key: weights-decision-gguf-${{ matrix.ecosystem }}-${{ runner.os }}-${{ hashFiles('recipes/laya-en-421m/conda-model*.json', 'recipes/julia-1/conda-model.json', 'recipes/kev-0.8b/conda-model.json') }}
@@ -424,7 +424,7 @@ jobs:
 
       - name: Save weight cache
         if: steps.weights.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CONDA_MODEL_CACHE }}
           key: ${{ steps.weights.outputs.cache-primary-key }}
@@ -532,13 +532,13 @@ jobs:
       run:
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/sources
         with:
           token: ${{ secrets.MODELCONDA_READ_TOKEN }}
 
       - name: Set up conda (base env, Python 3.13)
-        uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167 # v3.3.0
+        uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
           auto-update-conda: true
           python-version: "3.13"
@@ -550,7 +550,7 @@ jobs:
           conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
       - name: Set up isolated build tool
-        uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           run-install: false
           cache: false
@@ -633,13 +633,13 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/sources
         with:
           token: ${{ secrets.MODELCONDA_READ_TOKEN }}
-      - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           environments: package
           global-environments: |

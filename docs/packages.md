@@ -200,5 +200,4 @@ Ollama cannot structurally serve a distributable tool that **depends on** a mode
 ---
 
 For how a pointer is resolved and handed to an engine, see
-[how-it-works.md](https://modelconda.org/conda-model/how-it-works/). For the conceptual grouping (tiers and patterns) behind this
-roster, see tech-tree.md.
+[how-it-works.md](https://modelconda.org/conda-model/how-it-works/).

@@ -1,0 +1,67 @@
+# Install and run what users get: the published modelconda channel with conda-forge, on a fresh
+# Miniforge, the way the README documents it. e2e.yml tests a freshly built local channel instead.
+name: Published channel
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+  workflow_call:  # tests.yml runs this after an upload
+
+permissions:
+  contents: read
+
+concurrency:
+  group: published-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  published:
+    name: published (${{ matrix.subdir }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            subdir: linux-64
+          - os: ubuntu-24.04-arm
+            subdir: linux-aarch64
+          - os: windows-latest
+            subdir: win-64
+          - os: macos-latest
+            subdir: osx-arm64
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
+        with:
+          miniforge-version: latest
+          activate-environment: base
+      - name: Install the plugin
+        run: |
+          conda install -n base -c modelconda -c conda-forge --override-channels -y conda-model
+          conda model --help
+      - name: Install the application
+        run: conda create -n ml -c modelconda -c conda-forge --override-channels -y python=3.13 doc-summarizer
+      - name: Fetch and verify the weights
+        run: conda model fetch -n ml qwen2.5-0.5b
+      - name: Run the model with conda model run
+        timeout-minutes: 10
+        run: |
+          out=$(conda model run -n ml qwen2.5-0.5b "In one sentence, what is conda?")
+          echo "$out"
+          [ -n "$out" ] || { echo "FAIL: conda model run produced no output" >&2; exit 1; }
+      - name: Run the model with cm run
+        timeout-minutes: 10
+        run: |
+          out=$(conda run -n ml cm run qwen2.5-0.5b "In one sentence, what is conda?")
+          echo "$out"
+          [ -n "$out" ] || { echo "FAIL: cm run produced no output" >&2; exit 1; }
+      - name: Run the application
+        timeout-minutes: 10
+        run: |
+          out=$(conda run -n ml doc-summarizer "Conda installs packages together with their dependencies.")
+          echo "$out"
+          [ -n "$out" ] || { echo "FAIL: doc-summarizer produced no output" >&2; exit 1; }

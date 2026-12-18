@@ -317,7 +317,7 @@ bind address. Without the decision run metadata conda-model refuses to serve and
 upgrade the engine.
 The compatibility check runs before advertising a serve capability or fetching weights. These are
 conda-model extension requirements, not mandatory fields in the proposed portable serve contract. See
-[core and engine version skew](https://modelconda.org/conda-model/how-it-works/#core-and-engine-version-skew) before relying on
+[core and engine version skew](https://modelconda.github.io/conda-model/how-it-works/#core-and-engine-version-skew) before relying on
 mixed client and engine versions.
 
 The serve launcher composes the resolved binary, descriptor template, authentication, pointer

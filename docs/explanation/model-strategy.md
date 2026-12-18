@@ -1,9 +1,9 @@
 # Model admission strategy
 
-This page decides **whether** a model can join the channels and **what the change costs**, for every
-kind of model the roster serves. [Package authoring](../package-authoring.md) covers **how** to write
-the recipe. The channel policy, ecosystem-only builds, the build-number contract and the interim
-engine gate live in `AGENTS.md`; this page applies them and does not restate them.
+This page decides whether a model can join the channels and what the change costs, for every kind
+of model in the roster. [Package authoring](../package-authoring.md) covers how to write the recipe.
+The channel policy, ecosystem-only builds, the build-number rule, and the conditions for an interim
+engine are in `AGENTS.md`. This page applies them without repeating them.
 
 Settled questions are recorded under [Decisions](#decisions). Reopen one only with new evidence, and
 update this page in the same change.
@@ -15,12 +15,12 @@ Two different things are both called "variant". Keep them apart.
 | Term | Meaning | Example |
 |---|---|---|
 | **Model package** | One conda package per upstream model and weights version. | `z-image-turbo 1.0.0` |
-| **Build** | One conda build of that package, chosen by the solver. Comes from the `format` × `quant` matrix in `variants.yaml`. | `diffusers_f32_328a91d_1104` |
+| **Build** | One conda build of that package, chosen by the solver. Comes from the `format` × `quant` matrix in `variants.yaml`. | `diffusers_f32_328a91d_1100` |
 | **Format token** | How the weights are laid out and which engine loads them. Lowercase, no `-` or `_`. | `gguf`, `mlx`, `gptq`, `onnx`, `ggml`, `safetensors`, `diffusers` |
 | **Quant token** | The stored precision of the dominant weights. Lowercase, `_` removed. | `q4km`, `q80`, `bf16`, `f16`, `f32`, `4bit` |
 | **Engine** | A dependency bundle for one runtime, named after the runtime, never the task. | `llamacpp-engine`, `diffusers-engine` |
-| **Adapter** | Our checked-in Python module that turns the run contract into calls to a library with no CLI. | `conda-model-diffusers` |
-| **Task** | The user-facing contract: which verbs work, what goes in, what comes out. | `text-generation`, `text-to-image` |
+| **Adapter** | Our checked-in Python module that turns a run into calls to a library without a CLI. | `conda-model-diffusers` |
+| **Task** | What users get: which verbs work, what goes in, and what comes out. | `text-generation`, `text-to-image` |
 | **Pointer** | The checked-in `conda-model.json` of one build: pinned revision, files, digests, `layout`. | |
 | **Upstream variant** | A file-name suffix inside one Hugging Face repo. **Not** a conda build by itself. | `model.fp16.safetensors` |
 
@@ -29,12 +29,12 @@ Two different things are both called "variant". Keep them apart.
 Answer these in order. The first "no" decides the outcome.
 
 1. **Weights.** Is the license on the admitted list ([Licenses](#licenses))? Is a 40-character
-   revision pinned? Is the repo ungated? First-use fetch sends no token, so `gated: "auto"` counts
-   as gated; a gated model needs an ungated mirror of the same files that carries the license.
+   revision pinned? Is the repo ungated? The first fetch sends no token, so `gated: "auto"` counts
+   as gated, and a gated model needs an ungated mirror of the same files that includes the license.
    Does the model run without repository code? A pointer never carries a `.py` file.
    If any answer is no, the model is not admitted.
-2. **Task.** Does an existing task fit? If not, the model needs a new task (tier 4), and the
-   contract is designed first.
+2. **Task.** Does an existing task fit? If not, the model needs a new task (tier 4), and the task's
+   inputs, outputs, and verbs are designed first.
 3. **Engine.** Does an existing engine load this architecture, in a release published on **both**
    ecosystems for the target subdirs? If yes: tier 0 or 1. If a general runtime on both ecosystems
    does: a new standard engine (tier 3). If only the authors' reference code runs it: apply the
@@ -63,12 +63,12 @@ the pointer `layout` is used.
 
 | Type | Task | Formats → engine | Pointer shape | Notes |
 |---|---|---|---|---|
-| Text LLM | `text-generation` | `gguf` → llamacpp (all subdirs); `mlx` → mlx (osx-arm64); `gptq` → vllm (CUDA, linux-64); `safetensors` → airllm (layer streaming for small VRAM); `onnx` → onnx | Single file or flat shards | GGUF Q4_K_M is the usual default. MLX and GPTQ are platform builds of the same package. AirLLM builds are explicit-only, for models too big for the card. |
-| Embeddings | `embedding` | `gguf` → llamacpp | Single file | Solve-only in this POC. |
-| Vision → text | `image-text-to-text` | `gguf` → llamacpp | Two files: the model and its `mmproj` projector | Both files in one pointer; the projector is not a separate build. |
+| Text LLM | `text-generation` | `gguf` → llamacpp (all subdirs), `mlx` → mlx (osx-arm64), `gptq` → vllm (CUDA, linux-64), `safetensors` → airllm (layer streaming for small VRAM), `onnx` → onnx | Single file or flat shards | GGUF Q4_K_M is the usual default. MLX and GPTQ are platform builds of the same package. AirLLM builds are explicit-only, for models too big for the card. |
+| Embeddings | `embedding` | `gguf` → llamacpp | Single file | Can be installed but not run yet. |
+| Vision → text | `image-text-to-text` | `gguf` → llamacpp | Two files: the model and its `mmproj` projector | Both files in one pointer. The projector isn't a separate build. |
 | Speech → text | `speech-to-text` | `ggml` → whispercpp | Single file | `whisper.cpp` is on both ecosystems for every subdir. |
-| Decision | `decision` | `gguf` → llamacpp (both channels) | Single file | llama-server's `/v1/systemone` accepts a narrower request shape than Laya's own app. The maintainers accepted that when they retired the interim Laya engine. |
-| Text → image | `text-to-image` | `diffusers` → diffusers (CUDA build, or CPU/MPS build) | Whole pipeline tree: `<dir>__<file>` flat names plus `layout`; `generation` defaults | Tier 1 for any pipeline class shipped by the oldest ecosystem diffusers (currently 0.39 on `pkgs/main`) whose components are all diffusers or transformers classes. |
+| Decision | `decision` | `gguf` → llamacpp (both channels) | Single file | llama-server's `/v1/systemone` accepts fewer request shapes than Laya's own app did. The maintainers accepted that when they retired the interim Laya engine. |
+| Text → image | `text-to-image` | `diffusers` → diffusers (CUDA build, or CPU/MPS build) | Whole pipeline tree: `<dir>__<file>` flat names plus `layout`, and `generation` defaults | Tier 1 for any pipeline class shipped by the oldest ecosystem diffusers (currently 0.39 on `pkgs/main`) whose components are all diffusers or transformers classes. |
 
 Text-to-image candidates evaluated in October 2026:
 
@@ -76,7 +76,7 @@ Text-to-image candidates evaluated in October 2026:
 |---|---|
 | FLUX.2 [klein] 4B | Tier 1, ready. Apache-2.0, ungated, `Flux2KleinPipeline`. Exclude the duplicate root single-file checkpoint. |
 | SDXL base 1.0 | Tier 1. Pin the full-precision files, or add an `f16` build ([upstream variants](#upstream-repo-shapes)). |
-| Qwen-Image-2512 | Tier 1 with a ~48 GB floor (the 20B bf16 transformer alone is ~41 GB); 24 GB needs quantized loading ([Known extensions](#known-extensions)). |
+| Qwen-Image-2512 | Tier 1 with a ~48 GB floor (the 20B bf16 transformer alone is ~41 GB). 24 GB needs quantized loading ([Known extensions](#known-extensions)). |
 | FLUX.1 [schnell] | Blocked: gated, and its 12B bf16 transformer alone fills 24 GB. FLUX.2 [klein] 4B supersedes it. |
 
 ## Upstream repo shapes
@@ -85,11 +85,11 @@ Pointers handle every common Hugging Face layout without engine code:
 
 | Repo shape | Pointer |
 |---|---|
-| One weight file | One `files` entry; `weights_subpath` names it. |
+| One weight file | One `files` entry, named by `weights_subpath`. |
 | Flat shards | One entry per shard, plus the index file. |
-| Nested tree (diffusers) | Flat names `<dir>__<file>`; `layout` maps each back to `<dir>/<file>` (at most two path components). `scripts/make_hf_pointer.py --flatten-layout` writes both. |
-| Upstream variant files (`*.fp16.safetensors`) | A **separate conda build** with its own quant token (`diffusers_f16_*`). Its pointer pins the variant files, and `layout` places each under the default name (`unet__diffusion_pytorch_model.fp16.safetensors` → `unet/diffusion_pytorch_model.safetensors`). The adapter never takes a `variant` argument. |
-| Sharded upstream variants | As above, but rename only the **index** (`model.safetensors.index.fp16.json` → `model.safetensors.index.json`) and keep the shard names, which the index refers to. |
+| Nested tree (diffusers) | Flat names `<dir>__<file>`, and `layout` maps each back to `<dir>/<file>` (at most two path components). `scripts/make_hf_pointer.py --flatten-layout` writes both. |
+| Upstream variant files (`*.fp16.safetensors`) | A separate conda build with its own quant token (`diffusers_f16_*`). Its pointer pins the variant files, and `layout` places each under the default name (`unet__diffusion_pytorch_model.fp16.safetensors` → `unet/diffusion_pytorch_model.safetensors`). The adapter never takes a `variant` argument. |
+| Sharded upstream variants | As above, but rename only the index (`model.safetensors.index.fp16.json` → `model.safetensors.index.json`) and keep the shard names, which the index refers to. |
 | Duplicate formats in the repo (ONNX, OpenVINO, Flax, root single-file checkpoints) | Exclude them, unless the build's format is that format. |
 | README, images, `.gitattributes`, `LICENSE*` | Excluded by default. The license is a separate immutable recipe source. |
 
@@ -97,20 +97,20 @@ Pointers handle every common Hugging Face layout without engine code:
 
 - The build number is `rebuild + format tier (+1000) + quant tier (+100)`. Exactly one build per
   subdir and ecosystem takes both tiers: the one an unpinned install should get.
-- A standard-engine build that replaces an interim one stays explicit-only until it reaches
-  parity, as defined in `AGENTS.md` (answers **and** request surface).
+- A standard-engine build that replaces an interim one is only installed when requested until it
+  reaches parity, as defined in `AGENTS.md`, for both the answers and the requests it accepts.
 - Engines with hardware-specific builds (`onnx-engine`, `diffusers-engine`) are pinned by version
-  only (`==0.1.0`), so the solver picks the CUDA or the CPU build. Build numbers are preferences,
-  not guarantees: classic selected the CPU diffusers engine in a `pkgs/main` linux-64 solve with
-  CUDA 12.9 and Python 3.12. The cause of that particular choice is not established. Require CUDA
-  explicitly with `diffusers-engine[build=h_cuda_*]` when needed; see
-  [the package catalog](../packages.md#models). Bump the model's `rebuild` when the engine changes
-  anyway.
+  only (`==0.1.0`), so the solver picks the CUDA or the CPU build. The solver treats build numbers as
+  preferences it doesn't always follow: the classic solver picked the CPU diffusers engine in a
+  `pkgs/main` linux-64 solve with CUDA 12.9 and Python 3.12, for reasons not yet known. When CUDA is
+  required, ask for `diffusers-engine[build=h_cuda_*]` explicitly, as
+  [the package catalog](../packages.md#models) describes. Still bump the model's `rebuild` when the
+  engine changes.
 
 ## Hardware
 
-- Hardware metadata **refuses** a declared engine; it never selects a different one.
-- The `__gpu_mem` floor is the **measured** peak with the engine's default memory mode (model CPU
+- Hardware metadata can refuse the declared engine, but never selects a different one.
+- The `__gpu_mem` floor is the measured peak with the engine's default memory mode (model CPU
   offload for diffusers), rounded up. An unmeasured floor is marked as an estimate in
   `docs/packages.md` until someone measures it.
 - Metal reports about ¾ of unified memory as `__gpu_mem`, so a macOS floor is declared separately
@@ -124,24 +124,24 @@ Pointers handle every common Hugging Face layout without engine code:
 | License | Admitted |
 |---|---|
 | Apache-2.0, MIT, BSD | Yes |
-| OpenRAIL / OpenRAIL++ | Yes; the use restrictions travel in the package's license file |
+| OpenRAIL / OpenRAIL++ | Yes, with the use restrictions in the package's license file |
 | Non-commercial or research-only (FLUX Non-Commercial, Qwen Research) | **Open decision** |
 | No license, or unclear | No |
 
 ## Decisions
 
-Settled; reopen only with new evidence.
+These are settled. Reopen one only with new evidence.
 
 | Decision | Why |
 |---|---|
 | A diffusers pipeline has its own format token (`diffusers`), not `safetensors` | `safetensors` means AirLLM in install sugar and in the format mutex. |
-| The quant token names the **stored** precision, not the compute dtype | The build string describes the artifact. `z-image-turbo` is `f32` though it runs in bf16. |
-| Model-specific generation defaults live in the pointer (`generation`) | Keeps the adapter model-agnostic, so a new diffusers model is tier 1. |
+| The quant token names the stored precision, not the compute dtype | The build string describes the files. `z-image-turbo` is `f32` even though it runs in bf16. |
+| Model-specific generation defaults live in the pointer (`generation`) | The adapter then has no model-specific code, so a new diffusers model is tier 1. |
 | Upstream variants become conda builds plus `layout` renames | No adapter change, and the solver already understands builds. |
-| `diffusers-engine` is a standard engine, not interim | It is a general runtime from both ecosystems; there is nothing to swap it to. |
-| Pointers never carry `.py`; adapters refuse components that are not diffusers or transformers classes | No repository code runs, whatever the engine. |
-| A gated repo needs an ungated mirror | First-use fetch sends no token. |
-| A CUDA engine build has a higher build number and requires `__cuda` | One package supports CUDA, Apple Silicon and CPU-only machines; solver preferences are not a guarantee, so require the CUDA build explicitly when needed. |
+| `diffusers-engine` is a standard engine, not interim | It's a general runtime from both ecosystems, so there's nothing to replace it with. |
+| Pointers never carry `.py` files, and adapters refuse components that aren't diffusers or transformers classes | No code from the model repository runs, whatever the engine. |
+| A gated repo needs an ungated mirror | The first fetch sends no token. |
+| A CUDA engine build has a higher build number and requires `__cuda` | One package supports CUDA, Apple Silicon, and CPU-only machines. The solver doesn't always follow build-number preferences, so require the CUDA build explicitly when it's needed. |
 
 ## Known extensions
 

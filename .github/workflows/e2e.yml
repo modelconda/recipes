@@ -100,7 +100,7 @@ jobs:
       - name: Set up isolated build tool
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: v0.74.0
+          pixi-version: v0.87.0
           run-install: false
           cache: false
           locked: false
@@ -223,7 +223,7 @@ jobs:
       - name: Set up isolated build tool
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: v0.74.0
+          pixi-version: v0.87.0
           run-install: false
           cache: false
           locked: false
@@ -364,7 +364,7 @@ jobs:
       - name: Set up isolated build tool
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: v0.74.0
+          pixi-version: v0.87.0
           run-install: false
           cache: false
           locked: false
@@ -564,7 +564,7 @@ jobs:
       - name: Set up isolated build tool
         uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: v0.74.0
+          pixi-version: v0.87.0
           run-install: false
           cache: false
           locked: false
@@ -651,7 +651,7 @@ jobs:
           persist-credentials: false
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: v0.74.0
+          pixi-version: v0.87.0
           environments: package
           global-environments: |
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1

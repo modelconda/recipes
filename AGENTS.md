@@ -131,6 +131,19 @@ solver prefer the fixed build over the old one and keeps the channel self-consis
 examples: `115bd0a` ("Propagate the updated runtime through the model roster") and `dddbc02`
 ("Update llama.cpp pin and single-turn invocation").
 
+## No bracket fields in run requirements
+
+Write `run` and `run_constraints` as `name version build`, never with bracket fields such as
+`[build_number=">=2"]`. libmamba and micromamba hand package dependencies to libsolv's conda
+parser, which keeps the bracket text as part of the version and never checks the field. To exclude
+broken builds, match their build strings instead, as `llamacpp-engine` does with
+`llama.cpp >=13209,<13210 *_3`. `tests/recipes/test_recipe_v1.py` rejects bracket fields in every
+recipe.
+
+**Why:** rattler and classic enforce bracket fields, so a guard written with them passes our CI and
+silently stops protecting anyone whose solver is libmamba. In a solve that also has to change an
+installed package, conda-libmamba-solver 26.10.1 crashes with `ValueError: Could not parse spec`.
+
 ## Solver build preferences are not guarantees
 
 Build numbers express preferences, not mandatory selections. Classic minimizes tracked features

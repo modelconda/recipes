@@ -1,6 +1,6 @@
 schema_version: 1
 context:
-  rebuild: 0
+  rebuild: 1
   default_quant: ${{ "q4_k_m" if format == "gguf" else ("4bit" if format == "mlx" else ("bf16" if format == "safetensors"
     else "int4")) }}
   build_number: ${{ rebuild + (1000 if format == "gguf" else 0) + (100 if quant == default_quant else 0) }}
@@ -39,7 +39,7 @@ requirements:
   - conda-model-core >=0.2,<0.3
   run:
   - if: format == "gguf"
-    then: llamacpp-engine ==0.3.0 h0
+    then: llamacpp-engine ==0.3.0 h1
   - if: format == "mlx"
     then: mlx-engine ==0.20.0 h0
   - if: format == "gptq"

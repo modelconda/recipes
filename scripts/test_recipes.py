@@ -96,7 +96,7 @@ def _assert_format_variants(channel: Path) -> None:
     # Canonical quant names retain underscores only inside their pointers.
     assert not any("q4_k_m" in b or "q8_0" in b for b in by_build), builds
     for b in (*gguf_q4km, *gguf_q80):
-        assert "llamacpp-engine 0.3.0 h0" in b["depends"], b
+        assert "llamacpp-engine 0.3.0 h1" in b["depends"], b
     assert gguf_q4km[0]["build_number"] == gguf_q80[0]["build_number"] + 100, builds
     if subdir == "osx-arm64":
         assert len(mlx) == 1, builds
@@ -510,7 +510,7 @@ def _assert_roster_repodata(channel: Path) -> None:
     }
     for name, (floor, q2_prefix) in expanded.items():
         default = _model_build(channel, name, "gguf_q4km_")
-        assert "llamacpp-engine 0.3.0 h0" in default["depends"], (name, default)
+        assert "llamacpp-engine 0.3.0 h1" in default["depends"], (name, default)
         assert default["build_number"] >= 1000, (
             name,
             default,
@@ -522,7 +522,7 @@ def _assert_roster_repodata(channel: Path) -> None:
         )
         # Second gguf quant present (also llama.cpp), sitting below the default-quant tier.
         q2 = _model_build(channel, name, q2_prefix)
-        assert "llamacpp-engine 0.3.0 h0" in q2["depends"], (name, q2)
+        assert "llamacpp-engine 0.3.0 h1" in q2["depends"], (name, q2)
         assert q2["build_number"] < default["build_number"], (name, q2, default)
         # mlx variant is osx-arm64 only (mlx-lm ships nowhere else).
         if subdir == "osx-arm64":
@@ -551,7 +551,7 @@ def _assert_roster_repodata(channel: Path) -> None:
         assert builds and all(b.startswith(prefix) for b in builds), (name, builds)
 
     bge = _model_build(channel, "bge-small-en", "gguf_q4km_")
-    assert "llamacpp-engine 0.3.0 h0" in bge["depends"], bge
+    assert "llamacpp-engine 0.3.0 h1" in bge["depends"], bge
     _only_prefix("bge-small-en", "gguf_")  # embedding: gguf only, no mlx/gptq
     vl = _model_build(channel, "qwen2-vl-2b", "gguf_q4km_")
     assert "__gpu_mem >=4" in vl.get("constrains", []), vl
@@ -581,7 +581,7 @@ def _assert_roster_repodata(channel: Path) -> None:
 def _assert_qwen7b_collapse(channel: Path) -> None:
     """GGUF remains the default, with a CUDA-dependent GPTQ build on linux-64."""
     gguf = _model_build(channel, "qwen2.5-7b", "gguf_q4km_")
-    assert "llamacpp-engine 0.3.0 h0" in gguf["depends"], gguf["depends"]
+    assert "llamacpp-engine 0.3.0 h1" in gguf["depends"], gguf["depends"]
     assert gguf["build_number"] >= 1000, gguf
     assert "__gpu_mem >=8" in gguf.get("constrains", []), gguf
     assert "model-format 1.0 gguf_*" in gguf.get("constrains", []), gguf
@@ -767,22 +767,22 @@ LAYA_MODEL = "laya-en-421m"
 # GGUF decision models on llama.cpp, both ecosystems: model -> (default build, second build,
 # VRAM floor).
 DECISION_GGUF_MODELS = {
-    LAYA_MODEL: ("gguf_q80_c06528c_1100", "gguf_bf16_edeea94_1000", None),
-    "julia-1": ("gguf_q80_1ea6a7e_1100", "gguf_bf16_229d167_1000", None),
-    "kev-0.8b": ("gguf_q80_27278f3_1100", "gguf_bf16_5bb957b_1000", None),
-    "kev-4b": ("gguf_q4km_33ae6b1_1100", "gguf_q80_7c2ebed_1000", 4),
-    "lev": ("gguf_q4km_3f61b27_1100", "gguf_q80_c6b7083_1000", 4),
+    LAYA_MODEL: ("gguf_q80_c06528c_1101", "gguf_bf16_edeea94_1001", None),
+    "julia-1": ("gguf_q80_1ea6a7e_1101", "gguf_bf16_229d167_1001", None),
+    "kev-0.8b": ("gguf_q80_27278f3_1101", "gguf_bf16_5bb957b_1001", None),
+    "kev-4b": ("gguf_q4km_33ae6b1_1101", "gguf_q80_7c2ebed_1001", 4),
+    "lev": ("gguf_q4km_3f61b27_1101", "gguf_q80_c6b7083_1001", 4),
 }
 
 
 def _assert_decision_gguf_repodata(channel: Path) -> None:
-    """The GGUF decision models: two quants each, pinned to llamacpp-engine h0."""
+    """The GGUF decision models: two quants each, pinned to llamacpp-engine h1."""
     subdir = _host_subdir()
     for model, (default, second, floor) in DECISION_GGUF_MODELS.items():
         records = {r["build"]: r for r in _subdir_records(channel, subdir, model)}
         assert set(records) == {default, second}, (model, sorted(records))
         for build, record in records.items():
-            assert "llamacpp-engine 0.3.0 h0" in record["depends"], record
+            assert "llamacpp-engine 0.3.0 h1" in record["depends"], record
             assert "model-format 1.0 gguf_*" in record.get("constrains", []), record
             floors = [
                 c for c in record.get("constrains", []) if c.startswith("__gpu_mem")
@@ -795,7 +795,7 @@ def _assert_decision_gguf_repodata(channel: Path) -> None:
 def _assert_decision_gguf_solves(
     conda: str, channel: Path, *, python: str, solver: str
 ) -> None:
-    """Every GGUF decision model resolves llamacpp-engine h0 and llama.cpp from the runtime
+    """Every GGUF decision model resolves llamacpp-engine h1 and llama.cpp from the runtime
     channel, with no PyTorch."""
     for name in DECISION_GGUF_MODELS:
         spec = name
@@ -805,7 +805,7 @@ def _assert_decision_gguf_solves(
         build = plan[name].get("build_string") or plan[name]["build"]
         assert build == DECISION_GGUF_MODELS[name][0], (spec, plan[name])
         engine = plan["llamacpp-engine"]
-        assert (engine.get("build_string") or engine["build"]) == "h0", engine
+        assert (engine.get("build_string") or engine["build"]) == "h1", engine
         assert engine["base_url"] == channel.as_uri(), engine
         llama = plan["llama.cpp"]
         assert llama["version"] == LLAMA_CPP_VERSIONS[ECOSYSTEM], llama
@@ -1603,11 +1603,11 @@ def main(argv: list[str] | None = None) -> int:
         records = list((prefix / "conda-meta").glob("qwen2.5-0.5b-[0-9]*.json"))
         assert len(records) == 1, records
         record = _normalized_record(json.loads(records[0].read_text(encoding="utf-8")))
-        expected_gguf_number = 1100
+        expected_gguf_number = 1101
         assert record["build_number"] == expected_gguf_number, record
         assert record["build"].startswith("gguf_q4km_"), record["build"]
         assert "q4_k_m" not in record["build"], record["build"]
-        assert "llamacpp-engine 0.3.0 h0" in record["depends"]
+        assert "llamacpp-engine 0.3.0 h1" in record["depends"]
         files = record["files"]
         pointers = [path for path in files if path.endswith("/conda-model.json")]
         assert pointers == ["share/conda-model/qwen2.5-0.5b/conda-model.json"]
@@ -1632,7 +1632,7 @@ def main(argv: list[str] | None = None) -> int:
         for package, expected_build_number in (
             ("conda-model-core", 0),
             ("conda-model", 0),
-            ("llamacpp-engine", 0),
+            ("llamacpp-engine", 1),
         ):
             package_records = list(
                 (prefix / "conda-meta").glob(f"{package}-[0-9]*.json")

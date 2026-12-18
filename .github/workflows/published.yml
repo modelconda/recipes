@@ -73,7 +73,6 @@ jobs:
           [ -n "$out" ] || { echo "FAIL: doc-summarizer produced no output" >&2; exit 1; }
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          pixi-version: v0.87.0
           run-install: false
           cache: false
       - name: Run the model with cm run under pixi

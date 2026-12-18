@@ -54,6 +54,7 @@ jobs:
             subdir: osx-arm64
 
     env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}  # read-only, raises Hugging Face rate limits
       # Belt-and-suspenders: bypass the VRAM gate at install time on these headless, GPU-less
       # runners. qwen2.5-0.5b is floorless AND VRAM is unreported here (so the gate already
       # PROCEEDs, and it reads `constrains` not `depends`) -- this is insurance if the roster
@@ -196,6 +197,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}  # read-only, raises Hugging Face rate limits
       CONDA_MODEL_NO_VRAM_GATE: "1"
       CONDA_MODEL_PREFETCH: "0"
       # Deliberately NO CONDA_MODEL_CACHE: GC never sweeps an explicit override, and this job asserts
@@ -330,6 +332,7 @@ jobs:
             runtime: conda-forge
             llama: "13209"
     env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}  # read-only, raises Hugging Face rate limits
       CONDA_MODEL_NO_VRAM_GATE: "1"
       CONDA_MODEL_PREFETCH: "0"
       CONDA_MODEL_CACHE: ${{ github.workspace }}/conda-model-cache
@@ -534,6 +537,7 @@ jobs:
             channel: ./channel-forge
             runtime: conda-forge
     env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}  # read-only, raises Hugging Face rate limits
       CONDA_MODEL_NO_VRAM_GATE: "1"
       CONDA_MODEL_PREFETCH: "0"
       CONDA_MODEL_CACHE: ${{ github.workspace }}/conda-model-cache
@@ -645,6 +649,8 @@ jobs:
       contents: read
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}  # read-only, raises Hugging Face rate limits
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

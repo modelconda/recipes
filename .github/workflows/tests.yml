@@ -273,4 +273,6 @@ jobs:
     needs: upload
     permissions:
       contents: read
-    uses: $/.github/workflows/published.yml
+    uses: ./.github/workflows/published.yml
+    secrets:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}

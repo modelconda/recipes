@@ -229,3 +229,10 @@ jobs:
                   '.sha256 == $sha256 and (.labels | index("main") != null)' >/dev/null
             echo "published $subdir/$filename"
           done
+
+  published:
+    name: Published channel
+    needs: upload
+    permissions:
+      contents: read
+    uses: $/.github/workflows/published.yml

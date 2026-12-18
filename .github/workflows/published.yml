@@ -1,5 +1,6 @@
 # Install and run what users get: the published modelconda channel with conda-forge, on a fresh
-# Miniforge, the way the README documents it. e2e.yml tests a freshly built local channel instead.
+# Miniforge, the way the README documents it, and `cm run` under pixi without conda. e2e.yml tests a
+# freshly built local channel instead.
 name: Published channel
 
 on:
@@ -65,3 +66,14 @@ jobs:
           out=$(conda run -n ml doc-summarizer "Conda installs packages together with their dependencies.")
           echo "$out"
           [ -n "$out" ] || { echo "FAIL: doc-summarizer produced no output" >&2; exit 1; }
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: v0.87.0
+          run-install: false
+          cache: false
+      - name: Run the model with cm run under pixi
+        timeout-minutes: 10
+        run: |
+          out=$(pixi exec -c modelconda -c conda-forge -s qwen2.5-0.5b -- cm run qwen2.5-0.5b "In one sentence, what is conda?")
+          echo "$out"
+          [ -n "$out" ] || { echo "FAIL: cm run under pixi produced no output" >&2; exit 1; }

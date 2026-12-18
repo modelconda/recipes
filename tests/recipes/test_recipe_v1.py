@@ -1,10 +1,12 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -32,6 +34,32 @@ def test_model_explicitly_installs_unlink_hooks(name) -> None:
     assert f".{name}-pre-unlink.bat" in recipe
     assert (root / f"recipes/{name}/pre-unlink.sh").is_file()
     assert (root / f"recipes/{name}/pre-unlink.bat").is_file()
+
+
+def _requirement_specs(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, list):
+        for item in node:
+            yield from _requirement_specs(item)
+    elif isinstance(node, dict):
+        for branch in ("then", "else"):
+            yield from _requirement_specs(node.get(branch, []))
+
+
+def test_run_requirements_use_no_bracket_fields() -> None:
+    """libmamba and micromamba ignore bracket fields such as build_number in package metadata, so
+    a run requirement or constraint written with them is not enforced there."""
+    offenders = []
+    for path in sorted((ROOT / "recipes").glob("*/recipe.yaml")):
+        requirements = yaml.safe_load(path.read_text(encoding="utf-8")).get(
+            "requirements", {}
+        )
+        for section in ("run", "run_constraints"):
+            for spec in _requirement_specs(requirements.get(section, [])):
+                if "[" in re.sub(r"\$\{\{.*?\}\}", "", spec):
+                    offenders.append(f"{path.parent.name} {section}: {spec}")
+    assert not offenders, offenders
 
 
 def _render(subdir: str, names: tuple[str, ...], tmp_path: Path, *variant: str) -> list:
@@ -82,11 +110,11 @@ def test_llamacpp_recipe_selects_ecosystem_capabilities(subdir, ecosystem, tmp_p
     expected_pin = (
         "llama.cpp >=0.6.0,<0.6.1"
         if ecosystem == "main"
-        else 'llama.cpp >=13209,<13210[build_number=">=2"]'
+        else "llama.cpp >=13209,<13210 *_3"
     )
     assert expected_pin in recipe["requirements"]["run"]
-    assert recipe["build"]["number"] == 0
-    assert recipe["build"]["string"] == "h0"
+    assert recipe["build"]["number"] == 1
+    assert recipe["build"]["string"] == "h1"
 
 
 def test_recipe_openai_request_models():
@@ -132,7 +160,7 @@ def test_decision_recipe_builds_render_on_both_ecosystems(subdir, ecosystem, tmp
         for row in rows
     }
     laya = {build for name, build in builds if name == "laya-en-421m"}
-    assert laya == {"gguf_q80_c06528c_1100", "gguf_bf16_edeea94_1000"}
+    assert laya == {"gguf_q80_c06528c_1101", "gguf_bf16_edeea94_1001"}
     for model in models[1:]:
         assert len([build for name, build in builds if name == model]) == 2
 

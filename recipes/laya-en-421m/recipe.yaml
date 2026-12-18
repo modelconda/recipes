@@ -5,7 +5,7 @@ context:
   pointer_file: conda-model-${{ format }}-${{ quant }}.json
   quant_token: ${{ quant | lower | replace("_", "") }}
   content_hash: ${{ load_from_file(pointer_file)["files"][0]["source_sha256"][:7] }}
-  rebuild: 0
+  rebuild: 1
   # +100 marks the preferred quant.
   build_number: ${{ rebuild + 1000 + (100 if quant == "q8_0" else 0) }}
 package:
@@ -34,7 +34,7 @@ requirements:
   - python >=3.11
   - conda-model-core >=0.2,<0.3
   run:
-  - llamacpp-engine ==0.3.0 h0
+  - llamacpp-engine ==0.3.0 h1
   run_constraints:
   - model-format ==1.0 ${{ format }}_*
   ignore_run_exports:

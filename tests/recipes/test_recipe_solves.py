@@ -260,7 +260,7 @@ def _gguf_decision_link(
 ) -> list[dict]:
     records = {
         name: {"build": build, "base_url": channel.as_uri()},
-        "llamacpp-engine": {"build": "h0", "base_url": channel.as_uri()},
+        "llamacpp-engine": {"build": "h1", "base_url": channel.as_uri()},
         "conda-model-core": {"build": "py_0", "base_url": channel.as_uri()},
         "llama.cpp": {
             "build": "cpu_openblas_0",

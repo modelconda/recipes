@@ -36,10 +36,27 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # Package tests cover recipes changed since this commit, and the packages that depend on
+      # them. It is empty for manual runs, which test every package.
+      CHANGED_SINCE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
+      # Windows runners keep the checkout on D: but rattler's cache and temporary files on C:, so
+      # no package can be hardlinked into a test environment. Keep them on the checkout's drive.
+      - name: Keep caches and temporary files on the workspace drive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $drive = Split-Path -Qualifier $env:GITHUB_WORKSPACE
+          $cache = "$drive\rattler-cache"
+          $temporary = "$drive\tmp"
+          New-Item -ItemType Directory -Force -Path $cache, $temporary | Out-Null
+          "RATTLER_CACHE_DIR=$cache", "TMP=$temporary", "TEMP=$temporary" |
+            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.87.0
@@ -47,9 +64,10 @@ jobs:
           global-environments: |
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
       - name: Build recipe-v1 channel
-        run: pixi run --locked --environment package build-channel
-      - name: Test on Python 3.11 with libmamba
-        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.11 --solver libmamba
+        shell: bash
+        run: pixi run --locked --environment package build-channel ${CHANGED_SINCE:+--changed-since "$CHANGED_SINCE"}
+      - name: Test on Python 3.11 with rattler
+        run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.11 --solver rattler
       - name: Test on Python 3.14 with libmamba
         run: pixi run --locked --environment package python scripts/test_recipes.py --python 3.14 --solver libmamba
 
@@ -62,10 +80,27 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # Package tests cover recipes changed since this commit, and the packages that depend on
+      # them. It is empty for manual runs, which test every package.
+      CHANGED_SINCE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
+      # Windows runners keep the checkout on D: but rattler's cache and temporary files on C:, so
+      # no package can be hardlinked into a test environment. Keep them on the checkout's drive.
+      - name: Keep caches and temporary files on the workspace drive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $drive = Split-Path -Qualifier $env:GITHUB_WORKSPACE
+          $cache = "$drive\rattler-cache"
+          $temporary = "$drive\tmp"
+          New-Item -ItemType Directory -Force -Path $cache, $temporary | Out-Null
+          "RATTLER_CACHE_DIR=$cache", "TMP=$temporary", "TEMP=$temporary" |
+            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.87.0
@@ -73,9 +108,10 @@ jobs:
           global-environments: |
             --channel https://conda.anaconda.org/conda-forge rattler-build==0.76.1
       - name: Build conda-forge recipe-v1 channel
-        run: pixi run --locked --environment package build-forge-channel
-      - name: Test conda-forge channel on Python 3.14 with libmamba
-        run: pixi run --locked --environment package python scripts/test_recipes.py --ecosystem forge --python 3.14 --solver libmamba
+        shell: bash
+        run: pixi run --locked --environment package build-forge-channel ${CHANGED_SINCE:+--changed-since "$CHANGED_SINCE"}
+      - name: Test conda-forge channel on Python 3.14 with rattler
+        run: pixi run --locked --environment package python scripts/test_recipes.py --ecosystem forge --python 3.14 --solver rattler
       - name: Keep the conda-forge packages for upload
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

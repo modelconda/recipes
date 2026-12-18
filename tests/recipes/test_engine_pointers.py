@@ -39,7 +39,7 @@ def test_z_image_turbo_pointer_is_a_trusted_complete_pipeline():
 
 # The schemas live in conda-model-core. Keep this tag in step with the conda-model-core recipe.
 CORE_SCHEMAS = (
-    "https://raw.githubusercontent.com/modelconda/conda-model-core/v0.2.0/schemas/"
+    "https://raw.githubusercontent.com/modelconda/conda-model-core/v0.2.1/schemas/"
 )
 
 

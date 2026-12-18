@@ -1,12 +1,12 @@
 schema_version: 1
 context:
-  version: 0.2.0
+  version: 0.2.2
 package:
   name: conda-model-core
   version: ${{ version }}
 source:
   url: https://github.com/modelconda/conda-model-core/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: a399a1b3e4597d3c16c46b90352bb9d72ab7054fd7d2ad17f3a8ec144ffbb66b
+  sha256: f11f9f5839090166d308042d8752dd35b60551bb1c7e4fd9f922f99836a2163e
 build:
   number: 0
   string: py_0

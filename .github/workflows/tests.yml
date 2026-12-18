@@ -83,13 +83,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Only the conda-forge builds go to the community channel. `attest` signs the packages that
-  # aren't on anaconda.org yet and holds no upload secret. `upload` holds the secret in the
-  # anaconda-upload environment, which only accepts main, and has no signing identity.
+  # Only the conda-forge builds go to the community channel. `attest` waits for every check and
+  # build, signs the packages that aren't on anaconda.org yet, and holds no upload secret. `upload`
+  # holds the secret in the anaconda-upload environment, which only accepts main, and has no
+  # signing identity. Changes reach main only through pull requests that pass the required checks.
   attest:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     name: Attest new packages
-    needs: packages-forge
+    needs: [checks, packages, packages-forge]
     runs-on: ubuntu-latest
     permissions:
       artifact-metadata: write # Record the attested packages.
@@ -175,6 +176,7 @@ jobs:
           path: new
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
+          pixi-version: v0.74.0
           run-install: false
           cache: false
           global-environments: |

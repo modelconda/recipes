@@ -54,7 +54,9 @@ pixi run --locked --environment package test-offline-channel
 
 These commands write only to the ignored `./channel` directory and temporary conda environments. The
 build script runs rattler-build 0.76.1 over recipe-v1 inputs. The builder orders local dependencies
-and indexes its output. Embedded CPU-capable package tests run against the completed channel.
+and indexes its output. Embedded CPU-capable package tests run against the completed channel, four
+at a time by default (`--jobs`). `--changed-since REF` tests only packages whose recipe changed
+since `REF`, and the packages that depend on them.
 
 ### Builder comparison
 

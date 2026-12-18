@@ -2,8 +2,8 @@
 """Exercise the recipe-built packages from a clean local environment.
 
 Solver differences the tests account for:
-- libmamba follows build numbers, so the +1000 build-number tier selects the
-  default format (GGUF).
+- rattler (conda's default since 26.10) and libmamba follow build numbers, so the
+  +1000 build-number tier selects the default format (GGUF).
 - classic weighs tracked features before build numbers -- MLX's NumPy
   dependency pulls in the `nomkl` feature, so classic picks MLX on osx-arm64 --
   and omits `constrains` from its conflict hints. Bare-install defaults
@@ -213,6 +213,7 @@ def _solve_fails(
         if not isinstance(error, dict) or error.get("exception_name") not in (
             "UnsatisfiableError",
             "LibMambaUnsatisfiableError",
+            "RattlerUnsatisfiableError",
             "PackagesNotFoundError",
             "PackagesNotFoundInChannelsError",
         ):
@@ -416,6 +417,7 @@ def _assert_installed_format_mutex(
             assert error.get("exception_name") in (
                 "UnsatisfiableError",
                 "LibMambaUnsatisfiableError",
+                "RattlerUnsatisfiableError",
             ), error
             if solver != "classic":
                 assert "model-format" in "\n".join(
@@ -739,6 +741,7 @@ def _assert_airllm_thesis(
         "CondaModelMemoryError",
         "UnsatisfiableError",
         "LibMambaUnsatisfiableError",
+        "RattlerUnsatisfiableError",
     ), error
     assert "__gpu_mem" in "\n".join(
         str(error.get(field, "")) for field in ("message", "error")
@@ -1529,7 +1532,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="install and test the optional package-owned Qwen GGUF",
     )
-    parser.add_argument("--solver", choices=("classic", "libmamba"), default="libmamba")
+    parser.add_argument(
+        "--solver", choices=("classic", "libmamba", "rattler"), default="rattler"
+    )
     args = parser.parse_args(argv)
     ECOSYSTEM = args.ecosystem
     RUNTIME_CHANNEL = CHANNELS[args.ecosystem]
@@ -1569,6 +1574,11 @@ def main(argv: list[str] | None = None) -> int:
         env = os.environ.copy()
         env.pop("CONDA_MODEL_PREFETCH", None)
         env["CONDA_MODEL_CACHE"] = str(Path(temporary) / "model-cache")
+        # The conda that creates this prefix has no conda-model plugin and reports no __gpu_mem.
+        # The prefix's own conda must report none either, or report-writer's gemma-2-27b floor
+        # (32 GiB) breaks the existing prefix on a host with a smaller GPU. rattler refuses to
+        # solve in such a prefix, and libmamba ignores problems that are already installed.
+        env["CONDA_OVERRIDE_GPU_MEM"] = ""
         # The installed conda needs the creator's cached repodata for --offline.
         info = subprocess.run(
             [conda, "info", "--json"], check=True, capture_output=True, text=True

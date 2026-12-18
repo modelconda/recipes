@@ -152,15 +152,36 @@ linux-64 CUDA probe, classic selected the CPU engine build even with CUDA 12.9 a
 3.12. The specific reason for that selection has not been established; do not attribute it to
 tracked features or a particular dependency without evidence.
 
-CI runs `scripts/test_recipes.py` with libmamba only, conda's default solver since 23.10. The
-classic differences described here still apply, and `--solver classic` reruns the checks by hand.
+CI runs `scripts/test_recipes.py` with rattler, conda's default solver since 26.10, on every job.
+The `main`-channel job also runs it with libmamba on Python 3.14, because conda before 26.10 and
+anyone with `solver: libmamba` still use libmamba. The classic differences described here still
+apply, and `--solver classic` reruns the checks by hand.
+
+rattler checks the whole resulting environment, including packages that are already installed.
+libmamba leaves problems in installed packages alone. A check that installs into an existing prefix
+must keep that prefix consistent for every solver, as the installed-environment checks do by
+reporting no `__gpu_mem` from the prefix's conda.
 
 For diffusers, `scripts/test_recipes.py` accepts either engine build for a classic CUDA solve,
-requires the CUDA engine for libmamba's CUDA probe, and checks that a selected CUDA engine pulls
-CUDA PyTorch. When CUDA is required, explicitly request `diffusers-engine[build=h_cuda_*]` alongside
+requires the CUDA engine for the rattler and libmamba CUDA probes, and checks that a selected CUDA
+engine pulls CUDA PyTorch. When CUDA is required, explicitly request `diffusers-engine[build=h_cuda_*]` alongside
 the model and verify the resolved builds; a higher build number alone is not a guarantee. Keep
 [the model strategy](docs/explanation/model-strategy.md#build-selection) and user documentation in
 sync with these limitations.
+
+## CI tests only what changed
+
+On pull requests and pushes to `main`, `build_recipes.py --changed-since` builds every package but
+runs `rattler-build test` only for packages whose recipe directory changed since the base commit,
+and for the packages that depend on them. A change to `pixi.lock`, `pyproject.toml`,
+`scripts/build_recipes.py` or `.github/workflows/tests.yml` tests every package, and so does a
+manual run. The mapping relies on two things the recipes already do: every package is named after
+its recipe directory, and every build string comes from the recipe and its pointer files, so a
+published filename changes only when its recipe changes. Keep both true.
+
+**Why:** the package tests are most of CI's time, about 15 of the 27 minutes in the Windows job, and
+an unchanged recipe was already tested by the pull request that last changed it. The daily
+`published.yml` run keeps checking what users install.
 
 ## Interim engines: ship early models now, swap to a standard engine later
 
